@@ -1,7 +1,7 @@
 import { guardRead, guardWrite } from "@/lib/server/auth";
 import { campaignBody as readJsonBody, campaignError as apiError, campaignSuccess as apiSuccess } from "@/lib/server/campaign-http";
 import { deleteLead, getLead, updateLead } from "@/lib/server/leads";
-import { isMissingLeadCampaign, validateLead } from "@/lib/lead-validation";
+import { isMissingLeadCampaign, LEAD_JSON_MAX_BYTES, validateLead } from "@/lib/lead-validation";
 import { isUUID } from "@/lib/campaign-validation";
 
 export const runtime = "nodejs";
@@ -26,7 +26,7 @@ export async function PATCH(request: Request, context: Context) {
   if (!guard.ok) return guard.response;
   const id = await leadId(context);
   if (!id) return apiError("VALIDATION_ERROR", "Invalid lead ID", 400, { id: ["Must be a UUID"] });
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, LEAD_JSON_MAX_BYTES);
   if (!body.ok) return body.response;
   const parsed = validateLead(body.value, true);
   if (!parsed.ok) return apiError("VALIDATION_ERROR", "Invalid lead", 400, parsed.fieldErrors);

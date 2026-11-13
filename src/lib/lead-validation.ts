@@ -7,6 +7,10 @@ type Invalid = { ok: false; fieldErrors: FieldErrors };
 
 const textLength = (text: string) => Array.from(text).length;
 
+// Accommodates 5000 notes code points plus the other maximum-length fields,
+// even when every astral character is JSON-escaped as two Unicode surrogates.
+export const LEAD_JSON_MAX_BYTES = 96 * 1024;
+
 /** Keep the accepted contact values within the baseline migration's constraints. */
 export function validateLead(body: unknown): Valid<LeadInput> | Invalid;
 export function validateLead(body: unknown, partial: true): Valid<Partial<LeadInput>> | Invalid;

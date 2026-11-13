@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMissingLeadCampaign, leadPage, validateLead } from "../src/lib/lead-validation.ts";
+import { readFileSync } from "node:fs";
+import { isMissingLeadCampaign, LEAD_JSON_MAX_BYTES, leadPage, validateLead } from "../src/lib/lead-validation.ts";
 
 const campaignId = "a66f63e1-1149-4ad2-b890-e1a82f8fb001";
 const required = { campaignId, name: "A Person", email: "person@example.com", source: "Referral", status: "New" };
@@ -45,6 +46,22 @@ test("only the lead campaign FK maps to missing campaign", () => {
     { code: "23503", constraint: "other_fkey" }, { code: "23505", constraint: "leads_campaign_id_fkey" }]) {
     assert.equal(isMissingLeadCampaign(error), false);
   }
+});
+
+test("lead write body bound accepts maximum valid Unicode fields on create and patch", () => {
+  const maximal = { ...required, name: "😀".repeat(200), source: "😀".repeat(200),
+    email: "😀".repeat(316) + "@x.y", notes: "😀".repeat(5000) };
+  // Worst-case JSON encoding: each astral code point as a surrogate pair (12 bytes).
+  const json = JSON.stringify(maximal).replaceAll("😀", "\\ud83d\\ude00");
+  assert.equal(validateLead(JSON.parse(json)).ok, true);
+  assert.ok(Buffer.byteLength(json, "utf8") > 8192);
+  assert.ok(Buffer.byteLength(json, "utf8") <= LEAD_JSON_MAX_BYTES);
+  for (const route of ["../src/app/api/leads/route.ts", "../src/app/api/leads/[id]/route.ts"]) {
+    const source = readFileSync(new URL(route, import.meta.url), "utf8");
+    assert.match(source, /readJsonBody\(request, LEAD_JSON_MAX_BYTES\)/);
+  }
+  const parser = readFileSync(new URL("../src/lib/server/campaign-http.ts", import.meta.url), "utf8");
+  assert.match(parser, /if \(size > maxBytes\)/);
 });
 
 test("pagination rejects invalid and oversized offsets", () => {

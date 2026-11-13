@@ -1,7 +1,7 @@
 import { guardRead, guardWrite } from "@/lib/server/auth";
 import { campaignBody as readJsonBody, campaignError as apiError, campaignSuccess as apiSuccess } from "@/lib/server/campaign-http";
 import { createLead, listLeads } from "@/lib/server/leads";
-import { isMissingLeadCampaign, validateLead } from "@/lib/lead-validation";
+import { isMissingLeadCampaign, LEAD_JSON_MAX_BYTES, validateLead } from "@/lib/lead-validation";
 import { parseLeadListQuery } from "@/lib/lead-discovery";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const guard = await guardWrite(request);
   if (!guard.ok) return guard.response;
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, LEAD_JSON_MAX_BYTES);
   if (!body.ok) return body.response;
   const parsed = validateLead(body.value);
   if (!parsed.ok) return apiError("VALIDATION_ERROR", "Invalid lead", 400, parsed.fieldErrors);

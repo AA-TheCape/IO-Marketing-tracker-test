@@ -14,7 +14,7 @@ export function campaignSuccess<T>(data: T, status = 200) {
 }
 
 /** Bound the actual streamed bytes rather than trusting Content-Length. */
-export async function campaignBody(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse<ApiError> }> {
+export async function campaignBody(request: Request, maxBytes = 8192): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse<ApiError> }> {
   if (!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get("content-type") ?? "")) {
     return { ok: false, response: campaignError("VALIDATION_ERROR", "JSON request required", 400) };
   }
@@ -27,7 +27,7 @@ export async function campaignBody(request: Request): Promise<{ ok: true; value:
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 8192) {
+      if (size > maxBytes) {
         await reader.cancel();
         return { ok: false, response: campaignError("VALIDATION_ERROR", "JSON body too large", 400) };
       }
