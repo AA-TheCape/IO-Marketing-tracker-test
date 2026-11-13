@@ -10,7 +10,8 @@
     "migrate": "node scripts/migrate.mjs",
     "provision-admin": "node scripts/provision-admin.mjs",
     "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
-    "test:campaigns": "node --experimental-strip-types --test tests/campaigns.test.mjs"
+    "test:campaigns": "node --experimental-strip-types --test tests/campaigns.test.mjs",
+    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
