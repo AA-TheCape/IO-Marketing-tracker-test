@@ -2,6 +2,8 @@
 
 Single Next.js/TypeScript application foundation for manual campaign and lead tracking.
 
+For operator setup, role separation, TLS, secrets and deployment requirements, see [secure operation](docs/secure-operation.md). For the **proposed, unconfigured** backup policy and authorized restore-test procedure, see [recovery runbook](docs/recovery-runbook.md). Neither guide represents performed deployment or recovery work.
+
 ## Development
 
 Use Node.js 22 or later. Run `npm ci` and `npm run dev`; `npm run typecheck` checks the TypeScript project. The shell does not require a database. The database schema, connection layer, and administrator authentication API are provided; campaign and lead workflows are separate work items.
