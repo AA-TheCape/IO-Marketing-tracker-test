@@ -26,7 +26,16 @@ p { max-width: 42rem; line-height: 1.6; }
 .page-content { padding-top: 2rem; }
 .sign-in { max-width: 26rem; margin: 10vh auto 0; }
 .sign-in form { display: grid; gap: 0.75rem; }
-input, button { font: inherit; padding: 0.65rem; }
+input, button, textarea { font: inherit; padding: 0.65rem; }
+.campaign-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2rem; margin-top: 2rem; }
+.campaign-list { list-style: none; padding: 0; }
+.campaign-list li, .campaign-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.campaign-list li { justify-content: space-between; border-bottom: 1px solid #b8c6d8; padding: 0.75rem 0; }
+.campaigns form { display: grid; gap: 0.75rem; }
+.campaigns form input, .campaigns form textarea { width: 100%; }
+.campaigns form textarea { min-height: 7rem; }
+.campaigns dt { font-weight: 700; }
+.campaigns dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; }
 [role="alert"] { color: #a12020; }
