@@ -18,7 +18,7 @@ export function getDatabaseConfig(): DatabaseConfig {
   }
   // TLS options belong to the driver, not the URL: query parameters such as
   // sslmode can override explicit SSL options in some PostgreSQL clients.
-  if (["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert"].some((key) => url.searchParams.has(key))) {
+  if ([...url.searchParams.keys()].some((key) => key.toLowerCase().startsWith("ssl"))) {
     throw new Error("Configure database TLS through DATABASE_CA_CERT, not DATABASE_URL parameters");
   }
 
