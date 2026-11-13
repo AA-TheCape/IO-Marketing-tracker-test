@@ -12,7 +12,8 @@
     "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
     "test:auth-ui": "node --test tests/auth-ui.test.mjs",
     "test:campaigns": "node --experimental-strip-types --test tests/campaigns.test.mjs",
-    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs"
+    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs",
+    "test:lead-ui": "node --test tests/lead-ui.test.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

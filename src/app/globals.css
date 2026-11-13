@@ -36,6 +36,19 @@ input, button, textarea { font: inherit; padding: 0.65rem; }
 .campaigns form textarea { min-height: 7rem; }
 .campaigns dt { font-weight: 700; }
 .campaigns dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lead-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
+@media (max-width: 54rem) { .lead-layout { grid-template-columns: minmax(0, 1fr); } }
+.lead-filters, .lead-form { display: grid; gap: 0.75rem; margin: 1rem 0; }
+.lead-form { max-width: 34rem; }
+.lead-field { display: grid; gap: 0.75rem; }
+.lead-list { list-style: none; padding: 0; }
+.lead-list li, .lead-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.lead-list li { border-bottom: 1px solid #b8c6d8; padding: 0.75rem 0; overflow-wrap: anywhere; }
+.lead-counts { overflow-x: auto; }
+.lead-counts th, .lead-counts td { border-bottom: 1px solid #b8c6d8; padding: 0.5rem; text-align: left; }
+.lead-counts table { border-collapse: collapse; }
+.leads dt { font-weight: 700; }
+.leads dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; }
 [role="alert"] { color: #a12020; }
