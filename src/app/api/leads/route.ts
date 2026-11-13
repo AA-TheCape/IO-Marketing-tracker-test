@@ -1,18 +1,17 @@
 import { guardRead, guardWrite } from "@/lib/server/auth";
 import { campaignBody as readJsonBody, campaignError as apiError, campaignSuccess as apiSuccess } from "@/lib/server/campaign-http";
 import { createLead, listLeads } from "@/lib/server/leads";
-import { isMissingLeadCampaign, leadPage, validateLead } from "@/lib/lead-validation";
+import { isMissingLeadCampaign, validateLead } from "@/lib/lead-validation";
+import { parseLeadListQuery } from "@/lib/lead-discovery";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const guard = await guardRead(request);
   if (!guard.ok) return guard.response;
-  const url = new URL(request.url);
-  const pages = url.searchParams.getAll("page");
-  const page = pages.length <= 1 ? leadPage(pages[0] ?? null) : null;
-  if (page === null) return apiError("VALIDATION_ERROR", "Invalid page", 400, { page: ["Must be an integer from 1 to 10000"] });
-  return apiSuccess(await listLeads(page));
+  const parsed = parseLeadListQuery(new URL(request.url).searchParams);
+  if (!parsed.ok) return apiError("VALIDATION_ERROR", "Invalid lead query", 400, parsed.fieldErrors);
+  return apiSuccess(await listLeads(parsed.value));
 }
 
 export async function POST(request: Request) {

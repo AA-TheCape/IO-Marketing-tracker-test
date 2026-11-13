@@ -36,6 +36,15 @@ export type LeadInput = Pick<Lead, "campaignId" | "name" | "email" | "source" | 
   notes?: string | null;
 };
 
+/** GET /api/lead-counts data: only combinations with at least one lead are returned. */
+export interface LeadCount {
+  campaignId: UUID;
+  status: LeadStatus;
+  count: number;
+}
+
+// GET /api/leads data remains Lead[]; query: search, campaignId, status, page (1–10000), pageSize (1–100, default 50).
+
 /** All /api/auth, /api/campaigns, /api/leads and /api/lead-counts responses use this envelope. */
 export type ApiSuccess<T> = { data: T };
 export type ApiErrorCode =

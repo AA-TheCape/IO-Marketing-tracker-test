@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { Lead, LeadInput, LeadStatus } from "../contracts";
+import type { Lead, LeadCount, LeadInput, LeadStatus } from "../contracts";
+import { buildLeadListQuery, type LeadListQuery } from "../lead-discovery";
 import { query } from "./db";
 
 type LeadRow = {
@@ -13,7 +14,6 @@ type LeadRow = {
   status: LeadStatus;
 };
 const columns = "id, campaign_id, name, email, source, notes, status";
-const PAGE_SIZE = 50;
 
 function lead(row: LeadRow): Lead {
   return {
@@ -22,13 +22,24 @@ function lead(row: LeadRow): Lead {
   };
 }
 
-/** Fixed page size and deterministic ordering; discovery can extend this read query. */
-export async function listLeads(page: number): Promise<Lead[]> {
-  const result = await query<LeadRow>(
-    `SELECT ${columns} FROM leads ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
-    [PAGE_SIZE, (page - 1) * PAGE_SIZE],
-  );
+/** Paginated search uses the baseline trigram, campaign/status and ordering indexes. */
+export async function listLeads(options: LeadListQuery): Promise<Lead[]> {
+  const { text, values } = buildLeadListQuery(options);
+  const result = await query<LeadRow>(text, values);
   return result.rows.map(lead);
+}
+
+/** Read directly from leads; absent campaign/status groups are omitted. */
+export async function leadCounts(): Promise<LeadCount[]> {
+  const result = await query<{ campaign_id: string; status: LeadStatus; count: string }>(
+    `SELECT campaign_id, status, count(*) AS count FROM leads
+     GROUP BY campaign_id, status ORDER BY campaign_id, status`,
+  );
+  return result.rows.map((row) => {
+    const count = Number(row.count); // PostgreSQL returns bigint aggregates as strings.
+    if (!Number.isSafeInteger(count)) throw new Error("Lead count exceeds JSON safe integer range");
+    return { campaignId: row.campaign_id, status: row.status, count };
+  });
 }
 
 export async function getLead(id: string): Promise<Lead | null> {
