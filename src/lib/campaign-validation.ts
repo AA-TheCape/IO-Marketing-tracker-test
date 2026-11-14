@@ -1,8 +1,9 @@
 import type { CampaignInput, UUID } from "./contracts";
 
 export type CampaignFields = Record<string, string[]>;
-// 5000 description + 200 name UTF-16 units can each take 6 bytes as JSON
-// Unicode escapes, plus field names and punctuation. Keep a finite streaming cap.
+// The raw name and description are bounded to 200 and 5000 UTF-16 units.
+// Each unit can take 6 bytes as a JSON escape; allow field names and punctuation
+// while retaining a finite streaming cap.
 export const CAMPAIGN_JSON_MAX_BYTES = 64 * 1024;
 type Valid<T> = { ok: true; value: T };
 type Invalid = { ok: false; fieldErrors: CampaignFields };
@@ -26,7 +27,7 @@ export function validateCampaign(body: unknown, partial = false): Valid<Partial<
   if (partial && Object.keys(fields).length === 0) fieldErrors.body = ["At least one field is required"];
   const value: Partial<CampaignInput> = {};
   if (!partial || Object.hasOwn(fields, "name")) {
-    if (typeof fields.name !== "string" || fields.name.trim().length === 0 || fields.name.trim().length > 200) {
+    if (typeof fields.name !== "string" || fields.name.length > 200 || fields.name.trim().length === 0) {
       fieldErrors.name = ["Name must be 1 to 200 characters"];
     } else {
       value.name = fields.name.trim();

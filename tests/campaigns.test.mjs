@@ -22,6 +22,21 @@ test("create validates required name and optional nullable description against s
   }
 });
 
+test("raw whitespace-padded names have a finite bound for create and patch", () => {
+  const name = "\u2000".repeat(199) + "A";
+  const description = "é".repeat(5000);
+  for (const partial of [false, true]) {
+    assert.deepEqual(validateCampaign({ name }, partial), { ok: true, value: { name: "A" } });
+    const escaped = JSON.stringify({ name, description }).replaceAll("\u2000", "\\u2000").replaceAll("é", "\\u00e9");
+    assert.equal(validateCampaign(JSON.parse(escaped), partial).ok, true);
+    assert.ok(Buffer.byteLength(escaped, "utf8") <= CAMPAIGN_JSON_MAX_BYTES);
+    for (const tooLong of [" ".repeat(200) + "A", "A" + " ".repeat(200), " ".repeat(65536) + "A"]) {
+      assert.deepEqual(validateCampaign({ name: tooLong }, partial),
+        { ok: false, fieldErrors: { name: ["Name must be 1 to 200 characters"] } });
+    }
+  }
+});
+
 test("create and patch body caps include maximum multibyte and escaped Unicode fields", () => {
   const name = "é".repeat(200);
   const description = "é".repeat(5000);
