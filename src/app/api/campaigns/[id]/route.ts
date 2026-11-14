@@ -1,7 +1,7 @@
 import { guardRead, guardWrite } from "@/lib/server/auth";
 import { campaignBody, campaignError, campaignSuccess } from "@/lib/server/campaign-http";
 import { deleteCampaign, getCampaign, updateCampaign } from "@/lib/server/campaigns";
-import { isCampaignLeadsConflict, isUUID, validateCampaign } from "@/lib/campaign-validation";
+import { CAMPAIGN_JSON_MAX_BYTES, isCampaignLeadsConflict, isUUID, validateCampaign } from "@/lib/campaign-validation";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: Context) {
   if (!guard.ok) return guard.response;
   const id = await campaignId(context);
   if (!id) return campaignError("VALIDATION_ERROR", "Invalid campaign ID", 400, { id: ["Must be a UUID"] });
-  const body = await campaignBody(request);
+  const body = await campaignBody(request, CAMPAIGN_JSON_MAX_BYTES);
   if (!body.ok) return body.response;
   const parsed = validateCampaign(body.value, true);
   if (!parsed.ok) return campaignError("VALIDATION_ERROR", "Invalid campaign", 400, parsed.fieldErrors);

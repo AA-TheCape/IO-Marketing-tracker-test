@@ -1,6 +1,9 @@
 import type { CampaignInput, UUID } from "./contracts";
 
 export type CampaignFields = Record<string, string[]>;
+// 5000 description + 200 name UTF-16 units can each take 6 bytes as JSON
+// Unicode escapes, plus field names and punctuation. Keep a finite streaming cap.
+export const CAMPAIGN_JSON_MAX_BYTES = 64 * 1024;
 type Valid<T> = { ok: true; value: T };
 type Invalid = { ok: false; fieldErrors: CampaignFields };
 

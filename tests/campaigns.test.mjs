@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isUUID, validateCampaign, isCampaignLeadsConflict } from "../src/lib/campaign-validation.ts";
+import { readFileSync } from "node:fs";
+import { CAMPAIGN_JSON_MAX_BYTES, isUUID, validateCampaign, isCampaignLeadsConflict } from "../src/lib/campaign-validation.ts";
 
 test("campaign identifiers are UUIDs, not arbitrary SQL or malformed uuid strings", () => {
   assert.equal(isUUID("a66f63e1-1149-4ad2-b890-e1a82f8fb001"), true);
@@ -19,6 +20,33 @@ test("create validates required name and optional nullable description against s
     { name: "A", extra: true }]) {
     assert.equal(validateCampaign(body).ok, false);
   }
+});
+
+test("create and patch body caps include maximum multibyte and escaped Unicode fields", () => {
+  const name = "é".repeat(200);
+  const description = "é".repeat(5000);
+  for (const body of [{ name, description }, { description }]) {
+    const json = JSON.stringify(body);
+    const escaped = json.replaceAll("é", "\\u00e9");
+    assert.equal(Object.hasOwn(body, "name") ? validateCampaign(body).ok : validateCampaign(body, true).ok, true);
+    assert.ok(Buffer.byteLength(json, "utf8") > 8192);
+    assert.equal(validateCampaign(JSON.parse(escaped), !Object.hasOwn(body, "name")).ok, true);
+    assert.ok(Buffer.byteLength(escaped, "utf8") <= CAMPAIGN_JSON_MAX_BYTES);
+  }
+  // Control characters can also require six-byte escapes per UTF-16 unit.
+  const controls = JSON.stringify({ name: "A", description: "\u0001".repeat(5000) });
+  assert.equal(validateCampaign(JSON.parse(controls)).ok, true);
+  assert.ok(Buffer.byteLength(controls, "utf8") <= CAMPAIGN_JSON_MAX_BYTES);
+  assert.ok(Number.isFinite(CAMPAIGN_JSON_MAX_BYTES));
+  assert.ok(CAMPAIGN_JSON_MAX_BYTES < 1024 * 1024);
+  for (const route of ["../src/app/api/campaigns/route.ts", "../src/app/api/campaigns/[id]/route.ts"]) {
+    const source = readFileSync(new URL(route, import.meta.url), "utf8");
+    assert.match(source, /campaignBody\(request, CAMPAIGN_JSON_MAX_BYTES\)/);
+  }
+  const parser = readFileSync(new URL("../src/lib/server/campaign-http.ts", import.meta.url), "utf8");
+  assert.match(parser, /if \(size > maxBytes\)/);
+  const schema = readFileSync(new URL("../migrations/001_baseline.sql", import.meta.url), "utf8");
+  assert.match(schema, /length\(description\) <= 5000/);
 });
 
 test("patch only accepts known provided fields, including explicit description null", () => {
