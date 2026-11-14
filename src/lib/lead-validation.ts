@@ -37,6 +37,8 @@ export function validateLead(body: unknown, partial = false): Valid<Partial<Lead
       const raw = fields[key];
       if (typeof raw !== "string" || !raw.trim() || textLength(raw.trim()) > 200) {
         fieldErrors[key] = ["Must be 1 to 200 characters"];
+      } else if (raw.includes("\0")) {
+        fieldErrors[key] = ["Must not contain NUL"];
       } else value[key] = raw.trim();
     }
   }
@@ -47,11 +49,15 @@ export function validateLead(body: unknown, partial = false): Valid<Partial<Lead
     if (typeof raw !== "string" || textLength(raw) < 3 || textLength(raw) > 320 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+(?![\s\S])/.test(raw)) {
       fieldErrors.email = ["Must be a valid email address of at most 320 characters without whitespace"];
+    } else if (raw.includes("\0")) {
+      fieldErrors.email = ["Must not contain NUL"];
     } else value.email = raw;
   }
   if (Object.hasOwn(fields, "notes")) {
     if (fields.notes !== null && (typeof fields.notes !== "string" || textLength(fields.notes) > 5000)) {
       fieldErrors.notes = ["Must be text of at most 5000 characters or null"];
+    } else if (typeof fields.notes === "string" && fields.notes.includes("\0")) {
+      fieldErrors.notes = ["Must not contain NUL"];
     } else value.notes = fields.notes as string | null;
   }
   if (!partial || Object.hasOwn(fields, "status")) {

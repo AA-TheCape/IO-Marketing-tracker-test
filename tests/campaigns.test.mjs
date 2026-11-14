@@ -74,6 +74,19 @@ test("patch only accepts known provided fields, including explicit description n
   }
 });
 
+test("create and patch reject NUL in campaign text with field errors", () => {
+  for (const [field, text, message] of [
+    ["name", "Spring\0", "Name must not contain NUL"],
+    ["description", "A\0description", "Description must not contain NUL"],
+  ]) {
+    for (const partial of [false, true]) {
+      const body = partial ? { [field]: text } : { name: "Spring", [field]: text };
+      const result = partial ? validateCampaign(body, true) : validateCampaign(body);
+      assert.deepEqual(result, { ok: false, fieldErrors: { [field]: [message] } });
+    }
+  }
+});
+
 test("only the restrictive leads FK becomes a deletion conflict", () => {
   assert.equal(isCampaignLeadsConflict({ code: "23503", constraint: "leads_campaign_id_fkey" }), true);
   for (const error of [null, new Error("broken"), { code: "23503" },

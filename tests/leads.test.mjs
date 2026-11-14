@@ -42,6 +42,30 @@ test("email validation rejects trailing line breaks on both create and patch", (
   }
 });
 
+test("create and patch reject NUL in every lead free-text field", () => {
+  for (const [field, text] of [
+    ["name", "A\0 Person"], ["email", "person@example.com\0"],
+    ["source", "Referral\0"], ["notes", "some\0notes"],
+  ]) {
+    for (const partial of [false, true]) {
+      const body = partial ? { [field]: text } : { ...required, [field]: text };
+      const result = partial ? validateLead(body, true) : validateLead(body);
+      assert.deepEqual(result, { ok: false, fieldErrors: { [field]: ["Must not contain NUL"] } });
+    }
+  }
+  // Enumerated/UUID string fields already reject NUL through their format checks.
+  for (const [field, text, message] of [
+    ["campaignId", `${campaignId}\0`, "Must be a campaign UUID"],
+    ["status", "New\0", "Must be New, Contacted, Qualified, Converted, or Lost"],
+  ]) {
+    for (const partial of [false, true]) {
+      const body = partial ? { [field]: text } : { ...required, [field]: text };
+      const result = partial ? validateLead(body, true) : validateLead(body);
+      assert.deepEqual(result, { ok: false, fieldErrors: { [field]: [message] } });
+    }
+  }
+});
+
 test("patch supports campaign reassignment and nullable notes but rejects empty or invalid edits", () => {
   assert.deepEqual(validateLead({ campaignId, notes: null, status: "Converted" }, true),
     { ok: true, value: { campaignId, notes: null, status: "Converted" } });

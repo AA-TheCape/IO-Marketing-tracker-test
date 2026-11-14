@@ -29,6 +29,8 @@ export function validateCampaign(body: unknown, partial = false): Valid<Partial<
   if (!partial || Object.hasOwn(fields, "name")) {
     if (typeof fields.name !== "string" || fields.name.length > 200 || fields.name.trim().length === 0) {
       fieldErrors.name = ["Name must be 1 to 200 characters"];
+    } else if (fields.name.includes("\0")) {
+      fieldErrors.name = ["Name must not contain NUL"];
     } else {
       value.name = fields.name.trim();
     }
@@ -38,6 +40,8 @@ export function validateCampaign(body: unknown, partial = false): Valid<Partial<
       fieldErrors.description = ["Description must be text or null"];
     } else if (typeof fields.description === "string" && fields.description.length > 5000) {
       fieldErrors.description = ["Description must be at most 5000 characters"];
+    } else if (typeof fields.description === "string" && fields.description.includes("\0")) {
+      fieldErrors.description = ["Description must not contain NUL"];
     } else {
       value.description = fields.description as string | null;
     }
