@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+
+# Local settings, credentials and certificate material. Only the placeholder template is tracked.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx

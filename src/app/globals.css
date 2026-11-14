@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  background: #f5f7fb;
+  color: #172033;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app-shell { max-width: 70rem; margin: 0 auto; padding: 0 1.5rem; }
+.site-header { padding: 1.25rem 0; border-bottom: 1px solid #c8d1df; }
+.site-name { font-weight: 700; }
+main { padding: 2rem 0; }
+:focus-visible { outline: 3px solid #225eb8; outline-offset: 3px; }
