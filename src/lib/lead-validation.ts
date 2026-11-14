@@ -43,8 +43,9 @@ export function validateLead(body: unknown, partial = false): Valid<Partial<Lead
   if (!partial || Object.hasOwn(fields, "email")) {
     const raw = fields.email;
     // No silent whitespace normalization of contact details; match the DB email check.
+    // (?![\s\S]) is an absolute end anchor: $ also matches before a final newline.
     if (typeof raw !== "string" || textLength(raw) < 3 || textLength(raw) > 320 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+(?![\s\S])/.test(raw)) {
       fieldErrors.email = ["Must be a valid email address of at most 320 characters without whitespace"];
     } else value.email = raw;
   }

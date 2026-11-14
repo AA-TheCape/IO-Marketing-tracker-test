@@ -29,6 +29,19 @@ test("create requires all contact fields, existing-format campaign reference, an
   assert.equal(validateLead([]).ok, false);
 });
 
+test("email validation rejects trailing line breaks on both create and patch", () => {
+  for (const suffix of ["\n", "\r", "\r\n", "\u2028", "\u2029"]) {
+    const email = `person@example.com${suffix}`;
+    for (const [body, partial] of [[{ ...required, email }, false], [{ email }, true]]) {
+      const result = partial ? validateLead(body, true) : validateLead(body);
+      assert.equal(result.ok, false, JSON.stringify({ email, partial }));
+      if (!result.ok) assert.deepEqual(result.fieldErrors, {
+        email: ["Must be a valid email address of at most 320 characters without whitespace"],
+      });
+    }
+  }
+});
+
 test("patch supports campaign reassignment and nullable notes but rejects empty or invalid edits", () => {
   assert.deepEqual(validateLead({ campaignId, notes: null, status: "Converted" }, true),
     { ok: true, value: { campaignId, notes: null, status: "Converted" } });
