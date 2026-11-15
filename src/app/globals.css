@@ -12,3 +12,15 @@ body { margin: 0; }
 .site-name { font-weight: 700; }
 main { padding: 2rem 0; }
 :focus-visible { outline: 3px solid #225eb8; outline-offset: 3px; }
+nav, .heading-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.filters { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.ticket-form { display: grid; gap: 1rem; max-width: 42rem; }
+.ticket-form > div, .filters > div { display: grid; gap: .35rem; }
+input, select, textarea { font: inherit; padding: .5rem; max-width: 100%; border: 1px solid #7b879b; border-radius: .25rem; }
+.ticket-form input, .ticket-form textarea, .ticket-form select { width: 100%; }
+button { font: inherit; padding: .5rem .8rem; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+.ticket-results { list-style: none; padding: 0; }
+.ticket-results li { display: grid; gap: .25rem; padding: 1rem 0; border-bottom: 1px solid #c8d1df; }
+.danger-zone { margin-top: 2rem; border-top: 1px solid #a34848; padding-top: 1rem; }
+[role="alert"] { color: #962b2b; }
