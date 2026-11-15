@@ -9,6 +9,7 @@ const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-l
 const { default: TicketListView } = await import('../src/app/tickets/ticket-list');
 const { default: TicketForm } = await import('../src/app/tickets/ticket-form');
 const { default: TicketDetail } = await import('../src/app/tickets/ticket-detail');
+const { default: TicketComments } = await import('../src/app/tickets/ticket-comments');
 const { ticketQuery } = await import('../src/app/tickets/ticket-ui');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
@@ -61,7 +62,7 @@ test('create submits mapped values and reports validation failure', async () => 
 });
 
 test('detail edits via PATCH and only deletes after confirmation', async () => {
-  reply = (_url, init) => ok({ ticket });
+  reply = (url, init) => ok(url.endsWith('/comments') ? { comments: [] } : { ticket });
   dom.window.confirm = () => false;
   render(<TicketDetail id={ticket.id} />);
   assert.ok(await screen.findByRole('heading', { name: 'Edit ticket' }));
@@ -73,8 +74,78 @@ test('detail edits via PATCH and only deletes after confirmation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
   assert.equal(requests.some((request) => request.init?.method === 'DELETE'), false);
   dom.window.confirm = () => true;
-  reply = (_url, init) => init?.method === 'DELETE' ? { ok: false, status: 500 } : ok({ ticket });
+  reply = (url, init) => init?.method === 'DELETE' ? { ok: false, status: 500 } : ok(url.endsWith('/comments') ? { comments: [] } : { ticket });
   fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
   assert.ok(await screen.findByRole('alert'));
   assert.equal(requests.at(-1)?.init?.method, 'DELETE');
+});
+
+test('detail loads ticket-scoped immutable comments with author, time and escaped plain text', async () => {
+  const older = { id: 'a', body: '<img src=x onerror=alert(1)>\nSecond line', administrator_name: 'admin@example.test', created_at: '2026-01-01T00:00:00Z' };
+  const newer = { id: 'b', body: 'Follow-up', administrator_name: 'another@example.test', created_at: '2026-01-02T00:00:00Z' };
+  reply = (url) => ok(url.endsWith('/comments') ? { comments: [newer, older] } : { ticket });
+  const view = render(<TicketDetail id={ticket.id} />);
+  await waitFor(() => assert.equal(view.container.querySelector('.comment-body')?.textContent, older.body));
+  assert.deepEqual(requests.filter((r) => r.url.endsWith('/comments')).map((r) => r.url), [`/api/tickets/${ticket.id}/comments`]);
+  const entries = view.container.querySelectorAll('.comment-history li');
+  assert.equal(entries.length, 2);
+  assert.match(entries[0].textContent!, /admin@example.test/);
+  assert.match(entries[1].textContent!, /another@example.test/);
+  assert.equal(entries[0].querySelector('time')?.getAttribute('datetime'), older.created_at);
+  assert.equal(entries[1].querySelector('time')?.getAttribute('datetime'), newer.created_at);
+  assert.equal(view.container.querySelector('.comment-body')?.textContent, older.body);
+  assert.equal(view.container.querySelector('.comment-body img'), null);
+  assert.ok(screen.getByRole('button', { name: 'Save changes' }));
+  assert.ok(screen.getByRole('button', { name: 'Delete ticket' }));
+  assert.equal(view.container.querySelectorAll('.comment-history button').length, 0);
+});
+
+test('comment entry validates trimmed bounds, posts only body and refreshes history', async () => {
+  const comment = { id: 'first', body: 'A note', administrator_name: 'admin@example.test', created_at: '2026-01-01T00:00:00Z' };
+  let created = false;
+  reply = (_url, init) => {
+    if (init?.method === 'POST') { created = true; return ok({ comment }); }
+    return ok({ comments: created ? [comment] : [] });
+  };
+  render(<TicketComments id={ticket.id} />);
+  assert.ok(await screen.findByText('No comments yet.'));
+  const input = screen.getByLabelText('Add a comment') as HTMLTextAreaElement;
+  assert.equal(input.maxLength, 5000);
+  fireEvent.change(input, { target: { value: '   ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByRole('alert'));
+  assert.equal(requests.some((r) => r.init?.method === 'POST'), false);
+  fireEvent.change(input, { target: { value: 'x'.repeat(5001) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByRole('alert'));
+  assert.equal(requests.some((r) => r.init?.method === 'POST'), false);
+  fireEvent.change(input, { target: { value: ' A note ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByText('Comment added.'));
+  assert.ok(await screen.findByText('A note'));
+  assert.equal(input.value, '');
+  const post = requests.find((r) => r.init?.method === 'POST')!;
+  assert.equal(post.url, `/api/tickets/${ticket.id}/comments`);
+  assert.deepEqual(JSON.parse(post.init?.body as string), { body: 'A note' });
+  assert.equal(requests.filter((r) => r.url.endsWith('/comments') && !r.init?.method).length, 2);
+});
+
+test('comment load and submit failures provide accessible retry without losing the draft', async () => {
+  let failLoad = true;
+  let failPost = true;
+  reply = (_url, init) => init?.method === 'POST'
+    ? (failPost ? { ok: false, status: 500 } : ok({ comment: { id: 'c' } }))
+    : (failLoad ? { ok: false, status: 500 } : ok({ comments: [] }));
+  render(<TicketComments id={ticket.id} />);
+  assert.ok(await screen.findByRole('alert'));
+  failLoad = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry comments' }));
+  assert.ok(await screen.findByText('No comments yet.'));
+  fireEvent.change(screen.getByLabelText('Add a comment'), { target: { value: 'Keep this draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByRole('alert'));
+  assert.equal((screen.getByLabelText('Add a comment') as HTMLTextAreaElement).value, 'Keep this draft');
+  failPost = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByText('Comment added.'));
 });

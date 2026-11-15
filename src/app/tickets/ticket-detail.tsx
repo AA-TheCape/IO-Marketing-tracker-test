@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import TicketForm from './ticket-form';
+import TicketComments from './ticket-comments';
 import { ticketRequest, type Ticket } from './ticket-ui';
 
 export default function TicketDetail({ id }: { id: string }) {
@@ -50,7 +51,7 @@ export default function TicketDetail({ id }: { id: string }) {
         <button type="button" disabled={deleting} onClick={remove}>{deleting ? 'Deleting…' : 'Delete ticket'}</button>
         {deleteError && <p role="alert">{deleteError}</p>}
       </section>
-      {/* Comment history and entry will be mounted here by the follow-up work item. */}
+      <TicketComments key={`comments-${ticket.id}`} id={ticket.id} />
     </>}
   </section>;
 }

@@ -23,4 +23,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .ticket-results { list-style: none; padding: 0; }
 .ticket-results li { display: grid; gap: .25rem; padding: 1rem 0; border-bottom: 1px solid #c8d1df; }
 .danger-zone { margin-top: 2rem; border-top: 1px solid #a34848; padding-top: 1rem; }
+.ticket-comments { margin-top: 2rem; border-top: 1px solid #c8d1df; padding-top: 1rem; }
+.comment-history { list-style: none; padding: 0; max-width: 42rem; }
+.comment-history li { border-bottom: 1px solid #c8d1df; padding: .5rem 0; }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 [role="alert"] { color: #962b2b; }
