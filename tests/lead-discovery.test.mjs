@@ -20,6 +20,12 @@ test("discovery defaults and bounds, with all five statuses", () => {
   }
 });
 
+test("NUL-containing search fails field validation before query construction", () => {
+  for (const query of ["search=%00", "search=before%00after", "search=%20%00%20"]) {
+    assert.deepEqual(parse(query), { ok: false, fieldErrors: { search: ["Must not contain NUL"] } });
+  }
+});
+
 test("search escapes wildcard characters and binds all filters; ordering has UUID tie-breaker", () => {
   assert.equal(searchPattern("A%_!"), "%a!%!_!!%");
   const options = parse(`search=A%25_%21&campaignId=${campaignId}&status=New&page=2&pageSize=10`);
@@ -45,6 +51,7 @@ test("both routes authenticate reads and counts aggregate directly from indexed 
     assert.match(route, /if \(!guard\.ok\) return guard\.response/);
   }
   assert.match(listRoute, /parseLeadListQuery\(new URL\(request.url\).searchParams\)/);
+  assert.match(listRoute, /if \(!parsed\.ok\) return apiError\("VALIDATION_ERROR", "Invalid lead query", 400, parsed\.fieldErrors\);\s*return apiSuccess\(await listLeads\(parsed\.value\)\)/);
   assert.match(persistence, /count\(\*\) AS count FROM leads\s+GROUP BY campaign_id, status/);
   assert.match(persistence, /campaignId: row.campaign_id, status: row.status, count/);
   assert.match(migration, /leads_campaign_status_id_idx ON leads \(campaign_id, status, id\)/);

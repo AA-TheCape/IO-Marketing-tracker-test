@@ -34,6 +34,8 @@ export function parseLeadListQuery(params: URLSearchParams): Parsed {
   const search = rawSearch?.trim();
   if (rawSearch !== null && (!search || Array.from(search).length > 100)) {
     fieldErrors.search = ["Must be 1 to 100 characters"];
+  } else if (search?.includes("\0")) {
+    fieldErrors.search = ["Must not contain NUL"];
   }
   const campaignId = params.get("campaignId");
   if (campaignId !== null && !isUUID(campaignId)) fieldErrors.campaignId = ["Must be a campaign UUID"];
