@@ -12,6 +12,45 @@ async function validationModule() {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 }
 
+async function requestModule() {
+  // server-only is a Next.js guard; load the reader itself for a real Request stream test.
+  const code = (await source('../src/lib/server/ticket-request.ts')).replace("import 'server-only';", '');
+  const { outputText } = ts.transpileModule(code, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+}
+
+test('ticket reader accepts multibyte boundary payloads for create and edit, but caps oversized bodies', async () => {
+  const { readTicketBody } = await requestModule();
+  const { validateTicketBody } = await validationModule();
+  const description = '界'.repeat(10000);
+  const create = { customer_name: 'Ada', customer_email: 'ada@example.org', customer_phone: null,
+    subject: 'Issue', description, status: 'open', priority: 'normal' };
+  const patch = { description };
+  for (const [payload, method, mode] of [[create, 'POST', 'create'], [patch, 'PATCH', 'patch']]) {
+    const json = JSON.stringify(payload);
+    assert.ok(Buffer.byteLength(json) > 16_384);
+    const result = await readTicketBody(new Request('https://example.test/api/tickets', {
+      method, body: json, headers: { 'Content-Length': String(Buffer.byteLength(json)) },
+    }));
+    assert.deepEqual(result, payload);
+    assert.deepEqual(validateTicketBody(result, mode), payload);
+  }
+  // JSON may escape valid control characters: six bytes per description code unit.
+  const escaped = JSON.stringify({ ...create, description: '\u0001'.repeat(10000) });
+  assert.deepEqual(validateTicketBody(await readTicketBody(new Request('https://example.test/api/tickets', {
+    method: 'POST', body: escaped,
+  })), 'create'), { ...create, description: '\u0001'.repeat(10000) });
+  const oversized = 'x'.repeat(128 * 1024 + 1);
+  await assert.rejects(readTicketBody(new Request('https://example.test/api/tickets', {
+    method: 'POST', body: oversized, headers: { 'Content-Length': String(oversized.length) },
+  })), /Body too large/);
+  await assert.rejects(readTicketBody(new Request('https://example.test/api/tickets', {
+    method: 'PATCH', body: oversized,
+  })), /Body too large/);
+});
+
 test('ticket payloads validate required fields, patch semantics, enumerations and identifiers', async () => {
   const { validateTicketBody, validTicketId } = await validationModule();
   const input = { customer_name: '  Ada  ', customer_email: 'ada@example.org', subject: 'Issue', description: 'Something broke' };
@@ -74,7 +113,7 @@ test('create and update have field allowlists and bounded values; list rejects m
   assert.match(validation, /pageNumber > 10000/);
   assert.match(validation, /params\.getAll\(key\)\.length !== 1/);
   assert.match(validation, /search\.replace\(/);
-  assert.match(body, /size > 16_384/);
+  assert.match(body, /size > MAX_TICKET_BODY_BYTES/);
 });
 
 test('queries bind all values, use deterministic paging, never expose deleted rows and delete via UPDATE', async () => {
