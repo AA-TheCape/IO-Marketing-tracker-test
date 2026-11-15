@@ -58,7 +58,8 @@ export function validateTicketBody(value: unknown, mode: 'create' | 'patch'): Ti
     } else {
       const trimmed = input.trim();
       const [min, max] = limits[key];
-      if (trimmed.length < min || trimmed.length > max || /[\u0000-\u001f\u007f]/.test(trimmed) && key !== 'description') return null;
+      if (trimmed.length < min || trimmed.length > max || /\u0000/.test(trimmed) ||
+        (key !== 'description' && /[\u0000-\u001f\u007f]/.test(trimmed))) return null;
       if (key === 'customer_email' && !emailPattern.test(trimmed)) return null;
       data[key] = trimmed;
       continue;

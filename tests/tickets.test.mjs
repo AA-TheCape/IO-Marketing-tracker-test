@@ -20,9 +20,14 @@ test('ticket payloads validate required fields, patch semantics, enumerations an
   assert.equal(validateTicketBody({ ...input, status: 'arbitrary' }, 'create'), null);
   assert.equal(validateTicketBody({ ...input, customer_phone: 'x'.repeat(51) }, 'create'), null);
   assert.equal(validateTicketBody({ ...input, description: 'x'.repeat(10001) }, 'create'), null);
+  assert.equal(validateTicketBody({ ...input, description: 'first line\u0000second line' }, 'create'), null);
+  assert.deepEqual(validateTicketBody({ ...input, description: 'first line\nsecond line' }, 'create'),
+    { ...input, customer_name: 'Ada', description: 'first line\nsecond line', customer_phone: null, status: 'open', priority: 'normal' });
   assert.equal(validateTicketBody({ ...input, customer_id: 'foreign' }, 'create'), null);
   assert.equal(validateTicketBody({}, 'patch'), null);
   assert.deepEqual(validateTicketBody({ status: 'resolved', priority: 'urgent' }, 'patch'), { status: 'resolved', priority: 'urgent' });
+  assert.equal(validateTicketBody({ description: 'first line\u0000second line' }, 'patch'), null);
+  assert.deepEqual(validateTicketBody({ description: 'first line\nsecond line' }, 'patch'), { description: 'first line\nsecond line' });
   assert.equal(validateTicketBody({ subject: '' }, 'patch'), null);
   assert.equal(validTicketId('bad-id'), false);
   assert.equal(validTicketId('6df6dc22-c364-4d20-a471-c291e113efb6'), true);
