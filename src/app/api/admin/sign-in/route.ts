@@ -2,28 +2,14 @@ import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/server/db';
 import { requireWriteOrigin } from '@/lib/server/auth';
 import { newSessionToken, tokenHash, verifyPassword, validPassword, SESSION_COOKIE, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
+import { readSignInBody } from '@/lib/server/sign-in-body.mjs';
 
 export async function POST(request: Request) {
   const denied = requireWriteOrigin(request);
   if (denied) return denied;
-  if (Number(request.headers.get('content-length') ?? 0) > 4096) {
-    return NextResponse.json({ error: 'Invalid credentials' }, { status: 400 });
-  }
   let input: unknown;
   try {
-    // Limit even chunked requests without Content-Length before JSON parsing.
-    const reader = request.body?.getReader();
-    if (!reader) throw new Error('Missing body');
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 4096) { await reader.cancel(); throw new Error('Body too large'); }
-      chunks.push(value);
-    }
-    input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    input = await readSignInBody(request);
   } catch {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 400 });
   }
