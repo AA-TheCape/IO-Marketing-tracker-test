@@ -38,7 +38,7 @@ export function pendingMigrations(migrations, applied) {
   return migrations.slice(applied.length);
 }
 
-function connectionSettings() {
+export function connectionSettings() {
   const databaseUrl = process.env.DATABASE_URL;
   const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n');
   if (!databaseUrl || !ca?.includes('-----BEGIN CERTIFICATE-----') || !ca.includes('-----END CERTIFICATE-----')) {
