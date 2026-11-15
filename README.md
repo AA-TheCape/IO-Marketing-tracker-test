@@ -1,8 +1,8 @@
 # Marketing Tracker
 
-Next.js App Router / TypeScript foundation for the administrator ticket workspace. Administrator authentication and the protected `/tickets` shell are present; ticket APIs and ticket management are not yet implemented. Do **not** deploy it as a working ticket service until those components are implemented.
+Next.js App Router / TypeScript administrator-only ticket workspace. After one-time administrator provisioning, the administrator can sign in, create tickets, search and filter a paginated ticket list, view and edit tickets (including status and priority), soft-delete tickets, and add and view attributed comments. Protected screens are `/tickets`, `/tickets/new`, and `/tickets/[id]`; the corresponding authenticated ticket and comment APIs are under `/api/tickets`. Customer accounts, ownership rules, and customer-facing forms are not part of this release.
 
-For production boundaries, proposed backup policy, and an authorized restore-test procedure, see [Deployment and recovery](docs/deployment-and-recovery.md). That guidance does not configure infrastructure or establish that backups or restores have occurred.
+The administrator workflow is implemented in this repository, but source readiness is not deployment readiness. An operator must configure and verify HTTPS ingress, private TLS-verified PostgreSQL access, secrets and scoped roles, migrations, administrator provisioning, and operational checks before enabling traffic. For production boundaries, proposed backup policy, and an authorized restore-test procedure, see [Deployment and recovery](docs/deployment-and-recovery.md). That guidance does not configure infrastructure or establish that backups, monitoring, or restores have occurred.
 
 ## Local setup
 
@@ -12,7 +12,7 @@ For production boundaries, proposed backup policy, and an authorized restore-tes
 4. Set `APP_ORIGIN` to the exact external HTTPS origin (scheme, host and optional port, no path or trailing slash), e.g. `https://localhost:3000` for local development. Configure trusted local HTTPS (such as `npm run dev -- --experimental-https` with a local development certificate) or an HTTPS reverse proxy. Do not weaken the production HTTPS requirement for local settings.
 5. Run `npm run dev` (with HTTPS configured as above). Use `npm run typecheck` to check TypeScript and `npm run build` for a production build. Run `npm start` only behind an HTTPS-terminating proxy in production.
 
-`src/lib/server/config.ts` validates application settings; `src/lib/server/db.ts` is server-only and exposes a shared `pg.Pool` for parameterized queries (`getPool().query(sql, [values])`). Neither module exports credentials to browser code. The standalone migration CLI reads only `DATABASE_URL` and `DATABASE_CA_CERT`, and enforces the same verified TLS policy. Future ticket routes must call `requireAdministrator(request)` for reads, and both `requireWriteOrigin(request)` and `requireAdministrator(request)` for writes; protected pages use `pageAdministrator()`. The root redirects to `/tickets`, which currently contains only a protected placeholder.
+`src/lib/server/config.ts` validates application settings; `src/lib/server/db.ts` is server-only and exposes a shared `pg.Pool` for parameterized queries (`getPool().query(sql, [values])`). Neither module exports credentials to browser code. The standalone migration CLI reads only `DATABASE_URL` and `DATABASE_CA_CERT`, and enforces the same verified TLS policy. Ticket and comment routes call `requireAdministrator(request)` for reads, and both `requireWriteOrigin(request)` and `requireAdministrator(request)` for writes; protected pages use `pageAdministrator()`. The root redirects to the protected ticket list at `/tickets`.
 
 ## Database migrations
 
