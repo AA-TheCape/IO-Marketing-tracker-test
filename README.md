@@ -2,6 +2,8 @@
 
 Next.js App Router / TypeScript foundation for the administrator ticket workspace. Administrator authentication and the protected `/tickets` shell are present; ticket APIs and ticket management are not yet implemented. Do **not** deploy it as a working ticket service until those components are implemented.
 
+For production boundaries, proposed backup policy, and an authorized restore-test procedure, see [Deployment and recovery](docs/deployment-and-recovery.md). That guidance does not configure infrastructure or establish that backups or restores have occurred.
+
 ## Local setup
 
 1. Install Node.js 20.9+ and npm, then run `npm ci`.
