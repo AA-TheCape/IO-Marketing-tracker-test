@@ -14,6 +14,7 @@ const { ticketQuery } = await import('../src/app/tickets/ticket-ui');
 const { default: CustomerAccounts } = await import('../src/app/tickets/customers/customer-accounts');
 const { default: TicketCustomerLink } = await import('../src/app/tickets/ticket-customer-link');
 const { default: CustomerSignInForm } = await import('../src/app/customer/sign-in/sign-in-form');
+const { default: CustomerTicketForm } = await import('../src/app/customer/tickets/new/customer-ticket-form');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -65,6 +66,81 @@ test('customer sign-in uses the same generic error for unknown accounts and wron
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => assert.equal(screen.getByRole('alert').textContent, generic));
   assert.equal(requests.length, 2);
+});
+
+test('customer issue form submits only bounded contact and issue fields and navigates to the created ticket', async () => {
+  reply = () => ({ ok: true, status: 201, json: async () => ({ ticket }) });
+  const view = render(<CustomerTicketForm />);
+  const inputs = Array.from(view.container.querySelectorAll('input, textarea'));
+  assert.deepEqual(inputs.map((input) => input.getAttribute('name')),
+    ['customer_name', 'customer_email', 'customer_phone', 'subject', 'description']);
+  assert.deepEqual(inputs.map((input) => input.getAttribute('maxlength')), ['200', '320', '50', '200', '10000']);
+  assert.equal(view.container.querySelector('select'), null);
+  assert.equal(view.container.querySelector('[name="customer_id"], [name="status"], [name="priority"]'), null);
+  assert.equal(view.container.querySelectorAll('button').length, 1);
+  assert.doesNotMatch(view.container.textContent!, /save changes|delete ticket|link customer account/i);
+  fireEvent.change(screen.getByLabelText('Contact name'), { target: { value: ' Ada ' } });
+  fireEvent.change(screen.getByLabelText('Contact email'), { target: { value: 'ada@example.test' } });
+  fireEvent.change(screen.getByLabelText('Contact phone (optional)'), { target: { value: ' 123 ' } });
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: ' Campaign issue ' } });
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: ' Needs help ' } });
+  const originalWindow = globalThis.window;
+  const destinations: string[] = [];
+  Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
+    await waitFor(() => assert.deepEqual(destinations, [`/customer/tickets/${ticket.id}`]));
+  } finally {
+    Object.assign(globalThis, { window: originalWindow });
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/customer/tickets');
+  assert.equal(requests[0].init?.method, 'POST');
+  assert.equal(requests[0].init?.credentials, 'same-origin');
+  assert.equal((requests[0].init?.headers as Record<string, string>)['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(requests[0].init?.body as string), {
+    customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: '123',
+    subject: 'Campaign issue', description: 'Needs help',
+  });
+});
+
+test('customer submission keeps the draft and reports validation and request failures', async () => {
+  const view = render(<CustomerTicketForm />);
+  fireEvent.change(screen.getByLabelText('Contact name'), { target: { value: '   ' } });
+  fireEvent.change(screen.getByLabelText('Contact email'), { target: { value: 'ada@example.test' } });
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Campaign issue' } });
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Needs help' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
+  assert.match((await screen.findByRole('alert')).textContent!, /Complete the required fields/);
+  assert.equal(requests.length, 0);
+  fireEvent.change(screen.getByLabelText('Contact name'), { target: { value: 'Ada' } });
+  reply = () => ({ ok: false, status: 400 });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
+  await waitFor(() => assert.match(screen.getByRole('alert').textContent!, /Check the ticket information/));
+  assert.equal(JSON.parse(requests[0].init?.body as string).customer_phone, null);
+  reply = () => { throw new Error('offline'); };
+  fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
+  await waitFor(() => assert.match(screen.getByRole('alert').textContent!, /Unable to submit your issue/));
+  assert.equal((screen.getByLabelText('Description') as HTMLTextAreaElement).value, 'Needs help');
+  assert.equal(view.container.querySelectorAll('button').length, 1);
+});
+
+test('expired customer submission redirects to customer sign-in, not administrator sign-in', async () => {
+  reply = () => ({ ok: false, status: 401 });
+  render(<CustomerTicketForm />);
+  fireEvent.change(screen.getByLabelText('Contact name'), { target: { value: 'Ada' } });
+  fireEvent.change(screen.getByLabelText('Contact email'), { target: { value: 'ada@example.test' } });
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Issue' } });
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Details' } });
+  const originalWindow = globalThis.window;
+  const destinations: string[] = [];
+  Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']));
+  } finally {
+    Object.assign(globalThis, { window: originalWindow });
+  }
 });
 
 test('account management provisions and rotates without rendering credential material', async () => {
