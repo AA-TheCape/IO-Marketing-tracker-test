@@ -11,6 +11,7 @@ const { default: TicketForm } = await import('../src/app/tickets/ticket-form');
 const { default: TicketDetail } = await import('../src/app/tickets/ticket-detail');
 const { default: TicketComments } = await import('../src/app/tickets/ticket-comments');
 const { ticketQuery } = await import('../src/app/tickets/ticket-ui');
+const { default: CustomerAccounts } = await import('../src/app/tickets/customers/customer-accounts');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -22,6 +23,28 @@ beforeEach(() => {
   globalThis.fetch = (async (url: string, init?: RequestInit) => { requests.push({ url, init }); return reply(url, init); }) as typeof fetch;
 });
 afterEach(cleanup);
+
+test('account management provisions and rotates without rendering credential material', async () => {
+  const account = { id: 'a9ecf7ca-e0ca-41a3-abd4-2bfb0c854d00', email: 'person@example.test', created_at: '2026-01-01T00:00:00Z' };
+  reply = (_url, init) => init?.method === 'POST' ? ok({ account }) : ok({ accounts: [account], page: 1, hasNext: false });
+  const view = render(<CustomerAccounts />);
+  assert.ok(await screen.findByText('person@example.test'));
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'person@example.test' } });
+  fireEvent.change(screen.getByLabelText('Initial password'), { target: { value: 'long private password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create customer account' }));
+  assert.ok(await screen.findByText(/Account created/));
+  assert.equal(requests.find((r) => r.init?.method === 'POST')?.url, '/api/admin/customer-accounts');
+  assert.deepEqual(JSON.parse(requests.find((r) => r.init?.method === 'POST')?.init?.body as string),
+    { email: account.email, password: 'long private password' });
+  assert.equal((screen.getByLabelText('Initial password') as HTMLInputElement).value, '');
+  fireEvent.change(screen.getByLabelText('New password for person@example.test'), { target: { value: 'another private password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Rotate credential' }));
+  assert.ok(await screen.findByText(/previous customer sessions revoked/));
+  assert.equal(requests.at(-1)?.url, `/api/admin/customer-accounts/${account.id}/credential`);
+  assert.deepEqual(JSON.parse(requests.at(-1)?.init?.body as string), { password: 'another private password' });
+  assert.equal((screen.getByLabelText('New password for person@example.test') as HTMLInputElement).value, '');
+  assert.equal(view.container.textContent?.includes('another private password'), false);
+});
 
 test('list renders empty state, bounded filters and linked results', async () => {
   const view = render(<TicketListView />);
