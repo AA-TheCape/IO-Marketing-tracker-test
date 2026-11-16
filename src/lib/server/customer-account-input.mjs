@@ -1,7 +1,7 @@
 import { validPassword } from './auth-primitives.mjs';
 
 export function accountEmail(value) {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
   const email = value.trim().toLowerCase();
   return email.length >= 3 && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }

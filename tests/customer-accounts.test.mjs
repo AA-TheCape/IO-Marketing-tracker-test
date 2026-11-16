@@ -37,6 +37,15 @@ test('bounded provisioning, normalized email, credential rotation inputs', async
   assert.notEqual(hash, password);
 });
 
+test('provisioning rejects control characters in emails before database access', async () => {
+  for (const email of ['a\u0000@example.test', 'a\u0001@example.test', 'a\u007f@example.test', 'a\u0085@example.test', '\ta@example.test']) {
+    assert.equal(accountEmail(email), null);
+    assert.equal(provisionInput({ email, password: 'long private password' }), null);
+  }
+  const route = await source('../src/app/api/admin/customer-accounts/route.ts');
+  assert.match(route, /const data = provisionInput\(input\);\s*if \(!data\) return Response\.json\(\{ error: 'Invalid account details' \}, \{ status: 400 \}\);\s*try \{\s*const account = await provisionCustomer/);
+});
+
 test('account routes are administrator-only, Origin-checked and do not return secrets', async () => {
   const collection = await source('../src/app/api/admin/customer-accounts/route.ts');
   const rotation = await source('../src/app/api/admin/customer-accounts/[id]/credential/route.ts');
