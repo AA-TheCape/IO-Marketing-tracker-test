@@ -49,9 +49,10 @@ test('history distinguishes empty from deleted tickets and returns author-joined
   assert.match(persistence, /ORDER BY c\.created_at ASC, c\.id ASC/);
   assert.match(persistence, /if \(result\.rows\.length === 0\) return null/);
   assert.match(persistence, /filter\(\(row\) => row\.comment_id !== null\)/);
-  for (const field of ['id', 'body', 'administrator_name', 'created_at']) {
+  for (const field of ['body', 'administrator_name', 'customer_name', 'created_at']) {
     assert.match(persistence, new RegExp(`${field}: row\\.`));
   }
+  assert.match(persistence, /id: row\.comment_id/);
   assert.match(schema, /ticket_id uuid NOT NULL REFERENCES tickets\(id\) ON DELETE RESTRICT/);
   assert.match(schema, /ticket_comments_immutable BEFORE UPDATE OR DELETE/);
   assert.match(ticket, /UPDATE tickets SET deleted_at = now\(\)/);

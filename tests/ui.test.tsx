@@ -205,6 +205,22 @@ test('detail loads ticket-scoped immutable comments with author, time and escape
   assert.equal(view.container.querySelectorAll('.comment-history button').length, 0);
 });
 
+test('administrator comment history shows both author roles in stable chronology without losing comment controls', async () => {
+  const time = '2026-01-01T00:00:00Z';
+  const customer = { id: 'b', body: 'Customer update', administrator_name: null, customer_name: 'owner@example.test', created_at: time };
+  const admin = { id: 'a', body: 'Administrator reply', administrator_name: 'admin@example.test', customer_name: null, created_at: time };
+  reply = () => ok({ comments: [customer, admin] });
+  const view = render(<TicketComments id={ticket.id} />);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('.comment-history li').length, 2));
+  const entries = view.container.querySelectorAll('.comment-history li');
+  assert.match(entries[0].textContent!, /Administrator: admin@example.test/);
+  assert.match(entries[1].textContent!, /Customer: owner@example.test/);
+  assert.equal(entries[0].querySelector('time')?.getAttribute('datetime'), time);
+  assert.equal(entries[1].querySelector('.comment-body')?.textContent, 'Customer update');
+  assert.ok(screen.getByRole('button', { name: 'Add comment' }));
+  assert.equal(view.container.querySelectorAll('.comment-history button').length, 0);
+});
+
 test('comment entry validates trimmed bounds, posts only body and refreshes history', async () => {
   const comment = { id: 'first', body: 'A note', administrator_name: 'admin@example.test', created_at: '2026-01-01T00:00:00Z' };
   let created = false;

@@ -3,7 +3,7 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import { ticketRequest } from './ticket-ui';
 
-type Comment = { id: string; body: string; administrator_name: string; created_at: string };
+type Comment = { id: string; body: string; administrator_name: string | null; customer_name: string | null; created_at: string };
 
 export default function TicketComments({ id }: { id: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
@@ -62,7 +62,7 @@ export default function TicketComments({ id }: { id: string }) {
     {!loading && !loadError && history.length === 0 && <p>No comments yet.</p>}
     <ol className="comment-history">
       {history.map((comment) => <li key={comment.id}>
-        <p><strong>{comment.administrator_name}</strong> · <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString()}</time></p>
+        <p><strong>{comment.customer_name ? `Customer: ${comment.customer_name}` : `Administrator: ${comment.administrator_name}`}</strong> · <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString()}</time></p>
         <p className="comment-body">{comment.body}</p>
       </li>)}
     </ol>
