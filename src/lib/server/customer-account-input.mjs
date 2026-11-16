@@ -1,7 +1,14 @@
 import { validPassword } from './auth-primitives.mjs';
 
+const unsupportedEmailControls = /[\u0000-\u001f\u007f-\u009f]/;
+
+export function validSignInEmail(value) {
+  return typeof value === 'string' && value.length <= 320 &&
+    !unsupportedEmailControls.test(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 export function accountEmail(value) {
-  if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
+  if (typeof value !== 'string' || unsupportedEmailControls.test(value)) return null;
   const email = value.trim().toLowerCase();
   return email.length >= 3 && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }

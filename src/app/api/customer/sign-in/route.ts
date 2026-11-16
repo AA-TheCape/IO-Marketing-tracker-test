@@ -3,6 +3,7 @@ import { requireWriteOrigin } from '@/lib/server/auth';
 import { getPool } from '@/lib/server/db';
 import { CUSTOMER_SESSION_COOKIE, newSessionToken, tokenHash, verifyPassword, validPassword, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
 import { readSignInBody } from '@/lib/server/sign-in-body.mjs';
+import { validSignInEmail } from '@/lib/server/customer-account-input.mjs';
 
 export async function POST(request: Request) {
   const denied = requireWriteOrigin(request);
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
 
   const data = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
   const { email, password } = data;
-  const validEmail = typeof email === 'string' && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const validEmail = validSignInEmail(email);
   const client = await getPool().connect();
   let token: string;
   try {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { hashPassword, verifyPassword, validPassword, newSessionToken, tokenHash, validSessionToken,
   isAllowedWriteOrigin, SESSION_COOKIE, CUSTOMER_SESSION_COOKIE } from '../src/lib/server/auth-primitives.mjs';
 import { readSignInBody, MAX_SIGN_IN_BODY_BYTES } from '../src/lib/server/sign-in-body.mjs';
+import { validSignInEmail } from '../src/lib/server/customer-account-input.mjs';
 import { readFile } from 'node:fs/promises';
 
 const source = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -108,6 +109,18 @@ test('customer credentials and session tokens are separate from administrator id
   assert.match(auth, /return matches.length === 1/); // Missing or duplicate cookies are rejected.
   assert.match(auth, /return \(await requestCustomer\(request\)\) \?\? Response.json\(\{ error: 'Unauthorized' \}, \{ status: 401 \}\)/);
   assert.doesNotMatch(auth.match(/export async function currentCustomer[\s\S]*?export async function pageCustomer/)?.[0] ?? '', /administrator_sessions/);
+});
+
+test('customer sign-in rejects control-character emails before lookup with generic credentials error', async () => {
+  assert.equal(validSignInEmail('person@example.test'), true);
+  for (const email of ['a\u0000@example.test', 'a\u0001@example.test', 'a\u001f@example.test',
+    'a\u007f@example.test', 'a\u0085@example.test', 'a\u009f@example.test']) {
+    assert.equal(validSignInEmail(email), false);
+  }
+  const login = await source('../src/app/api/customer/sign-in/route.ts');
+  assert.match(login, /const validEmail = validSignInEmail\(email\);[\s\S]*?const result = validEmail \? await client\.query/);
+  assert.match(login, /const result = validEmail \? await client\.query[\s\S]*?\) : \{ rows: \[\] \};/);
+  assert.match(login, /verifyPassword\(password, customer\?\.password_hash \?\? null\);\s*if \(!validEmail \|\| !validPassword\(password\) \|\| !customer \|\| !verified\) \{\s*await client\.query\('ROLLBACK'\);\s*return NextResponse\.json\(\{ error: 'Invalid credentials' \}, \{ status: 401 \}\)/);
 });
 
 test('customer pages redirect and both session writes enforce Origin and secure cookie flags', async () => {
