@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, verifyPassword, validPassword, newSessionToken, tokenHash, validSessionToken,
-  isAllowedWriteOrigin, SESSION_COOKIE } from '../src/lib/server/auth-primitives.mjs';
+  isAllowedWriteOrigin, SESSION_COOKIE, CUSTOMER_SESSION_COOKIE } from '../src/lib/server/auth-primitives.mjs';
 import { readSignInBody, MAX_SIGN_IN_BODY_BYTES } from '../src/lib/server/sign-in-body.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -85,4 +85,51 @@ test('guards and routes enforce session expiry, revocation, Origin and cookie fl
   assert.match(login, /tokenHash\(token\)/);
   assert.match(logout, /revoked_at = now\(\)/);
   assert.match(logout, /maxAge: 0/);
+});
+
+test('customer credentials and session tokens are separate from administrator identity', async () => {
+  const auth = await source('../src/lib/server/auth.ts');
+  const login = await source('../src/app/api/customer/sign-in/route.ts');
+  assert.equal(CUSTOMER_SESSION_COOKIE, '__Host-customer_session');
+  assert.notEqual(CUSTOMER_SESSION_COOKIE, SESSION_COOKIE);
+  assert.match(login, /FROM customer_accounts WHERE lower\(email\) = lower\(\$1\)/);
+  assert.doesNotMatch(login, /FROM administrators/);
+  assert.match(login, /verifyPassword\(password, customer\?\.password_hash \?\? null\)/);
+  assert.match(login, /!validEmail \|\| !validPassword\(password\) \|\| !customer \|\| !verified/);
+  assert.match(login, /status: 401/);
+  assert.match(login, /readSignInBody\(request\)/);
+  assert.match(login, /INSERT INTO customer_sessions \(customer_id, token_hash, expires_at\)/);
+  assert.match(login, /tokenHash\(token\)/);
+  assert.match(login, /newSessionToken\(\)/);
+  assert.match(auth, /FROM customer_sessions s\s+JOIN customer_accounts a ON a.id = s.customer_id/);
+  assert.match(auth, /s\.token_hash = \$1 AND s\.revoked_at IS NULL AND s\.expires_at > now\(\)/);
+  assert.match(auth, /if \(!validSessionToken\(token\)\) return null/);
+  assert.match(auth, /requestSessionToken\(request, CUSTOMER_SESSION_COOKIE\)/);
+  assert.match(auth, /return matches.length === 1/); // Missing or duplicate cookies are rejected.
+  assert.match(auth, /return \(await requestCustomer\(request\)\) \?\? Response.json\(\{ error: 'Unauthorized' \}, \{ status: 401 \}\)/);
+  assert.doesNotMatch(auth.match(/export async function currentCustomer[\s\S]*?export async function pageCustomer/)?.[0] ?? '', /administrator_sessions/);
+});
+
+test('customer pages redirect and both session writes enforce Origin and secure cookie flags', async () => {
+  const auth = await source('../src/lib/server/auth.ts');
+  const layout = await source('../src/app/customer/tickets/layout.tsx');
+  const login = await source('../src/app/api/customer/sign-in/route.ts');
+  const logout = await source('../src/app/api/customer/sign-out/route.ts');
+  assert.match(auth, /if \(!customer\) redirect\('\/customer\/sign-in'\)/);
+  assert.match(layout, /await pageCustomer\(\)/);
+  for (const route of [login, logout]) {
+    assert.match(route, /requireWriteOrigin\(request\)/);
+    assert.match(route, /secure: true, httpOnly: true, sameSite: 'strict', path: '\/'/);
+    assert.match(route, /response.cookies.set\(CUSTOMER_SESSION_COOKIE/);
+  }
+  assert.match(logout, /requestSessionToken\(request, CUSTOMER_SESSION_COOKIE\)/);
+  assert.match(logout, /if \(validSessionToken\(token\)\)/);
+  assert.match(logout, /UPDATE customer_sessions SET revoked_at = now\(\) WHERE token_hash = \$1 AND revoked_at IS NULL/);
+  assert.match(logout, /maxAge: 0/);
+  assert.doesNotMatch(logout, /administrator_sessions|response\.cookies\.set\(SESSION_COOKIE,/);
+  assert.equal(await verifyPassword('wrong password', await hashPassword('customer password secret')), false);
+  assert.equal(await verifyPassword('customer password secret', null), false);
+  assert.equal(validSessionToken(undefined), false);
+  assert.equal(isAllowedWriteOrigin(null, 'https://tracker.example.com'), false);
+  assert.equal(isAllowedWriteOrigin('https://other.example.com', 'https://tracker.example.com'), false);
 });
