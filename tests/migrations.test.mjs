@@ -8,6 +8,8 @@ import { loadMigrations, pendingMigrations } from '../scripts/migrate.mjs';
 test('baseline contains the Feature 1 schema and leaves room for additive customer references', async () => {
   const [baseline] = await loadMigrations();
   assert.equal(baseline.name, '0001_baseline.sql');
+  // The applied predecessor must not change: the runner compares this checksum in production.
+  assert.equal(baseline.checksum, '8170fbb5e0bb5baeae896844efa0ab5ea8ac94548522072dea12679e75e2b238');
   const sql = baseline.sql;
   for (const table of ['administrators', 'administrator_sessions', 'tickets', 'ticket_comments']) {
     assert.match(sql, new RegExp(`CREATE TABLE ${table} \\(`));
@@ -43,13 +45,14 @@ test('customer schema appends to the baseline without changing historical owners
   assert.match(sql, /customer_sessions_active_by_customer\s+ON customer_sessions \(customer_id, expires_at\) WHERE revoked_at IS NULL/);
 
   // The nullable column leaves all existing tickets unlinked; email never confers ownership.
-  assert.match(sql, /ALTER TABLE tickets ADD COLUMN customer_id uuid REFERENCES customer_accounts\(id\) ON DELETE RESTRICT/);
-  assert.doesNotMatch(sql, /ALTER TABLE tickets[\s\S]*?customer_id uuid NOT NULL/);
+  assert.match(sql, /ALTER TABLE tickets ADD COLUMN customer_id uuid REFERENCES customer_accounts\(id\) ON DELETE RESTRICT;/);
+  assert.doesNotMatch(sql, /ALTER TABLE tickets\s+ALTER COLUMN customer_id\s+SET NOT NULL|ALTER TABLE tickets\s+ADD COLUMN customer_id[^;]*\b(?:NOT NULL|DEFAULT)\b/i);
   assert.match(sql, /tickets_active_by_customer\s+ON tickets \(customer_id, created_at DESC, id DESC\)\s+WHERE deleted_at IS NULL AND customer_id IS NOT NULL/);
   assert.doesNotMatch(sql, /UPDATE\s+(?:tickets|ticket_comments)\b/i);
 
   // Existing admin-authored rows already satisfy the check, without disabling the immutable trigger.
-  assert.match(sql, /ALTER TABLE ticket_comments ADD COLUMN customer_author_id uuid REFERENCES customer_accounts\(id\) ON DELETE RESTRICT/);
+  assert.match(sql, /ALTER TABLE ticket_comments ADD COLUMN customer_author_id uuid REFERENCES customer_accounts\(id\) ON DELETE RESTRICT;/);
+  assert.doesNotMatch(sql, /ALTER TABLE ticket_comments\s+ADD COLUMN customer_author_id[^;]*\b(?:NOT NULL|DEFAULT)\b/i);
   assert.match(sql, /ALTER TABLE ticket_comments ALTER COLUMN administrator_id DROP NOT NULL/);
   assert.match(sql, /ADD CONSTRAINT ticket_comments_exactly_one_author\s+CHECK \(\(administrator_id IS NULL\) <> \(customer_author_id IS NULL\)\)/);
   assert.match(sql, /ticket_comments_by_customer_author ON ticket_comments \(customer_author_id\)\s+WHERE customer_author_id IS NOT NULL/);
