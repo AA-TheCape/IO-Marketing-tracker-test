@@ -13,6 +13,7 @@ const { default: TicketComments } = await import('../src/app/tickets/ticket-comm
 const { ticketQuery } = await import('../src/app/tickets/ticket-ui');
 const { default: CustomerAccounts } = await import('../src/app/tickets/customers/customer-accounts');
 const { default: TicketCustomerLink } = await import('../src/app/tickets/ticket-customer-link');
+const { default: CustomerSignInForm } = await import('../src/app/customer/sign-in/sign-in-form');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -24,6 +25,47 @@ beforeEach(() => {
   globalThis.fetch = (async (url: string, init?: RequestInit) => { requests.push({ url, init }); return reply(url, init); }) as typeof fetch;
 });
 afterEach(cleanup);
+
+test('customer sign-in submits only credentials to the customer session API and navigates to protected tickets', async () => {
+  reply = () => ok({ ok: true });
+  const view = render(<CustomerSignInForm />);
+  assert.equal(view.container.querySelectorAll('form').length, 1);
+  assert.equal(view.container.querySelectorAll('input').length, 2);
+  assert.equal(view.container.querySelector('a[href*="register"]'), null);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'customer@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'private password' } });
+  const originalWindow = globalThis.window;
+  const destinations: string[] = [];
+  // jsdom does not implement navigation; replace only the global used by the form.
+  Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/tickets']));
+  } finally {
+    Object.assign(globalThis, { window: originalWindow });
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/customer/sign-in');
+  assert.equal(requests[0].init?.method, 'POST');
+  assert.equal(requests[0].init?.credentials, 'same-origin');
+  assert.equal((requests[0].init?.headers as Record<string, string>)['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(requests[0].init?.body as string), { email: 'customer@example.test', password: 'private password' });
+});
+
+test('customer sign-in uses the same generic error for unknown accounts and wrong credentials, with no registration', async () => {
+  reply = () => ({ ok: false, status: 401, json: async () => ({ error: 'Account does not exist' }) });
+  const view = render(<CustomerSignInForm />);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'unknown@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  const generic = 'Unable to sign in. Check your credentials and try again.';
+  assert.equal((await screen.findByRole('alert')).textContent, generic);
+  assert.doesNotMatch(view.container.textContent!, /Account does not exist|register|sign up|create account/i);
+  reply = () => ({ ok: false, status: 400, json: async () => ({ error: 'Invalid credentials' }) });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await waitFor(() => assert.equal(screen.getByRole('alert').textContent, generic));
+  assert.equal(requests.length, 2);
+});
 
 test('account management provisions and rotates without rendering credential material', async () => {
   const account = { id: 'a9ecf7ca-e0ca-41a3-abd4-2bfb0c854d00', email: 'person@example.test', created_at: '2026-01-01T00:00:00Z' };
