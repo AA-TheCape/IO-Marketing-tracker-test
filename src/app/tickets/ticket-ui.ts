@@ -1,6 +1,6 @@
 import type { TicketInput } from '@/lib/server/ticket-validation';
 
-export type Ticket = TicketInput & { id: string; created_at: string; updated_at: string };
+export type Ticket = TicketInput & { id: string; created_at: string; updated_at: string; customer_id: string | null };
 export type TicketList = { tickets: Ticket[]; page: number; pageSize: number; total: number; totalPages: number };
 export const statuses = [
   { value: 'open', label: 'Open' }, { value: 'in_progress', label: 'In progress' },

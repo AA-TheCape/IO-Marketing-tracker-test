@@ -12,6 +12,7 @@ const { default: TicketDetail } = await import('../src/app/tickets/ticket-detail
 const { default: TicketComments } = await import('../src/app/tickets/ticket-comments');
 const { ticketQuery } = await import('../src/app/tickets/ticket-ui');
 const { default: CustomerAccounts } = await import('../src/app/tickets/customers/customer-accounts');
+const { default: TicketCustomerLink } = await import('../src/app/tickets/ticket-customer-link');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -44,6 +45,45 @@ test('account management provisions and rotates without rendering credential mat
   assert.deepEqual(JSON.parse(requests.at(-1)?.init?.body as string), { password: 'another private password' });
   assert.equal((screen.getByLabelText('New password for person@example.test') as HTMLInputElement).value, '');
   assert.equal(view.container.textContent?.includes('another private password'), false);
+});
+
+test('administrator explicitly links a different-email account, unlinks it, and retains edits and deletion', async () => {
+  const account = { id: 'a9ecf7ca-e0ca-41a3-abd4-2bfb0c854d00', email: 'different@example.test' };
+  let current = { ...ticket, customer_id: null as string | null };
+  reply = (url, init) => {
+    if (url.includes('/customer') && init?.method === 'PUT') {
+      current = { ...current, customer_id: JSON.parse(init.body as string).customer_id };
+      return ok({ ticket: current });
+    }
+    if (url.includes('/customer-accounts')) return ok({ accounts: [account], page: 1, hasNext: false });
+    return ok(url.endsWith('/comments') ? { comments: [] } : { ticket: current });
+  };
+  const view = render(<TicketDetail id={ticket.id} />);
+  assert.ok(await screen.findByRole('heading', { name: 'Ticket owner' }));
+  assert.ok(await screen.findByRole('option', { name: /different@example.test/ }));
+  assert.match(view.container.textContent!, /Linked customer account: None/);
+  fireEvent.change(screen.getByLabelText('Customer account (page 1)'), { target: { value: account.id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Link customer account' }));
+  assert.ok(await screen.findByText('Customer account linked.'));
+  assert.deepEqual(JSON.parse(requests.at(-1)!.init?.body as string), { customer_id: account.id });
+  assert.match(view.container.textContent!, new RegExp(`Linked customer account: ${account.id}`));
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink customer account' }));
+  assert.ok(await screen.findByText('Customer account unlinked.'));
+  assert.deepEqual(JSON.parse(requests.at(-1)!.init?.body as string), { customer_id: null });
+  assert.ok(screen.getByRole('button', { name: 'Save changes' }));
+  assert.ok(screen.getByRole('button', { name: 'Delete ticket' }));
+});
+
+test('account selection failures do not change ownership', async () => {
+  const account = { id: 'a9ecf7ca-e0ca-41a3-abd4-2bfb0c854d00', email: 'elsewhere@example.test' };
+  reply = (_url, init) => init?.method === 'PUT' ? { ok: false, status: 404 } : ok({ accounts: [account], hasNext: false });
+  const saved: unknown[] = [];
+  render(<TicketCustomerLink ticket={{ ...ticket, customer_id: null }} onSaved={(value) => saved.push(value)} />);
+  assert.ok(await screen.findByRole('option', { name: /elsewhere@example.test/ }));
+  fireEvent.change(screen.getByLabelText('Customer account (page 1)'), { target: { value: account.id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Link customer account' }));
+  assert.ok(await screen.findByRole('alert'));
+  assert.equal(saved.length, 0);
 });
 
 test('list renders empty state, bounded filters and linked results', async () => {
@@ -85,7 +125,7 @@ test('create submits mapped values and reports validation failure', async () => 
 });
 
 test('detail edits via PATCH and only deletes after confirmation', async () => {
-  reply = (url, init) => ok(url.endsWith('/comments') ? { comments: [] } : { ticket });
+  reply = (url, init) => ok(url.includes('/customer-accounts') ? { accounts: [], hasNext: false } : url.endsWith('/comments') ? { comments: [] } : { ticket });
   dom.window.confirm = () => false;
   render(<TicketDetail id={ticket.id} />);
   assert.ok(await screen.findByRole('heading', { name: 'Edit ticket' }));
@@ -97,7 +137,7 @@ test('detail edits via PATCH and only deletes after confirmation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
   assert.equal(requests.some((request) => request.init?.method === 'DELETE'), false);
   dom.window.confirm = () => true;
-  reply = (url, init) => init?.method === 'DELETE' ? { ok: false, status: 500 } : ok(url.endsWith('/comments') ? { comments: [] } : { ticket });
+  reply = (url, init) => init?.method === 'DELETE' ? { ok: false, status: 500 } : ok(url.includes('/customer-accounts') ? { accounts: [], hasNext: false } : url.endsWith('/comments') ? { comments: [] } : { ticket });
   fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
   assert.ok(await screen.findByRole('alert'));
   assert.equal(requests.at(-1)?.init?.method, 'DELETE');
@@ -106,7 +146,7 @@ test('detail edits via PATCH and only deletes after confirmation', async () => {
 test('detail loads ticket-scoped immutable comments with author, time and escaped plain text', async () => {
   const older = { id: 'a', body: '<img src=x onerror=alert(1)>\nSecond line', administrator_name: 'admin@example.test', created_at: '2026-01-01T00:00:00Z' };
   const newer = { id: 'b', body: 'Follow-up', administrator_name: 'another@example.test', created_at: '2026-01-02T00:00:00Z' };
-  reply = (url) => ok(url.endsWith('/comments') ? { comments: [newer, older] } : { ticket });
+  reply = (url) => ok(url.includes('/customer-accounts') ? { accounts: [], hasNext: false } : url.endsWith('/comments') ? { comments: [newer, older] } : { ticket });
   const view = render(<TicketDetail id={ticket.id} />);
   await waitFor(() => assert.equal(view.container.querySelector('.comment-body')?.textContent, older.body));
   assert.deepEqual(requests.filter((r) => r.url.endsWith('/comments')).map((r) => r.url), [`/api/tickets/${ticket.id}/comments`]);

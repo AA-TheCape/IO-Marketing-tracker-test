@@ -4,6 +4,7 @@ import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import TicketForm from './ticket-form';
 import TicketComments from './ticket-comments';
+import TicketCustomerLink from './ticket-customer-link';
 import { ticketRequest, type Ticket } from './ticket-ui';
 
 export default function TicketDetail({ id }: { id: string }) {
@@ -45,6 +46,7 @@ export default function TicketDetail({ id }: { id: string }) {
       <p>Created {new Date(ticket.created_at).toLocaleString()} · Updated {new Date(ticket.updated_at).toLocaleString()}</p>
       <h2>Edit ticket</h2>
       <TicketForm key={ticket.id} ticket={ticket} onSaved={setTicket} />
+      <TicketCustomerLink ticket={ticket} onSaved={setTicket} />
       <section aria-labelledby="delete-title" className="danger-zone">
         <h2 id="delete-title">Delete ticket</h2>
         <p>Deleted tickets will no longer appear in the list or detail views.</p>

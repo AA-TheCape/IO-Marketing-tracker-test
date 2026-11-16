@@ -7,9 +7,10 @@ export type Ticket = TicketInput & {
   created_at: Date;
   updated_at: Date;
   deleted_at: Date | null;
+  customer_id: string | null;
 };
 
-const columns = 'id, customer_name, customer_email, customer_phone, subject, description, status, priority, created_at, updated_at, deleted_at';
+const columns = 'id, customer_name, customer_email, customer_phone, subject, description, status, priority, created_at, updated_at, deleted_at, customer_id';
 
 export async function listTickets(input: TicketListInput) {
   const values: unknown[] = [];
@@ -67,6 +68,20 @@ export async function updateTicket(id: string, patch: TicketPatch): Promise<Tick
     `UPDATE tickets SET ${assignments.join(', ')}, updated_at = now()
      WHERE id = $1 AND deleted_at IS NULL RETURNING ${columns}`,
     [id, ...keys.map((key) => patch[key])],
+  );
+  return result.rows[0] ?? null;
+}
+
+// Ownership changes only through the dedicated administrator route. The account
+// check and active-ticket update are one statement, so a deleted account or ticket
+// cannot be linked between validation and the write.
+export async function linkTicketCustomer(id: string, customerId: string | null): Promise<Ticket | null> {
+  const result = await getPool().query<Ticket>(
+    `UPDATE tickets SET customer_id = $2, updated_at = now()
+     WHERE tickets.id = $1 AND tickets.deleted_at IS NULL
+       AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM customer_accounts WHERE id = $2::uuid))
+     RETURNING ${columns}`,
+    [id, customerId],
   );
   return result.rows[0] ?? null;
 }
