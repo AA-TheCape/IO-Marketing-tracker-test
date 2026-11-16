@@ -15,6 +15,9 @@ const { default: CustomerAccounts } = await import('../src/app/tickets/customers
 const { default: TicketCustomerLink } = await import('../src/app/tickets/ticket-customer-link');
 const { default: CustomerSignInForm } = await import('../src/app/customer/sign-in/sign-in-form');
 const { default: CustomerTicketForm } = await import('../src/app/customer/tickets/new/customer-ticket-form');
+const { default: CustomerTicketListView } = await import('../src/app/customer/tickets/customer-ticket-list');
+const { default: CustomerTicketDetail } = await import('../src/app/customer/tickets/customer-ticket-detail');
+const { default: CustomerSignOutButton } = await import('../src/app/customer/tickets/sign-out-button');
 
 const ticket = { id: '80c05fa2-65c7-4f42-bffd-f791355b23c2', customer_name: 'Ada', customer_email: 'ada@example.test', customer_phone: null, subject: 'Campaign issue', description: 'Needs help', status: 'open', priority: 'normal', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -345,4 +348,106 @@ test('comment load and submit failures provide accessible retry without losing t
   failPost = false;
   fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
   assert.ok(await screen.findByText('Comment added.'));
+});
+
+test('customer list uses bounded pagination, progress labels and customer-only navigation', async () => {
+  reply = () => ok({ tickets: [ticket], page: 1, pageSize: 20, total: 21, totalPages: 2 });
+  const view = render(<CustomerTicketListView />);
+  assert.equal((await screen.findByRole('link', { name: ticket.subject })).getAttribute('href'), `/customer/tickets/${ticket.id}`);
+  assert.equal(screen.getByRole('link', { name: 'Submit an issue' }).getAttribute('href'), '/customer/tickets/new');
+  assert.match(view.container.textContent!, /Open · Normal/);
+  assert.equal(requests[0].url, '/api/customer/tickets?page=1&pageSize=20');
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  await waitFor(() => assert.equal(requests.at(-1)?.url, '/api/customer/tickets?page=2&pageSize=20'));
+  await waitFor(() => assert.equal((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled, true));
+  assert.equal(view.container.querySelector('select, [name="status"], [name="priority"]'), null);
+});
+
+test('customer list empty and failed states do not show stale ticket data and allow retry', async () => {
+  reply = () => ok({ tickets: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
+  const view = render(<CustomerTicketListView />);
+  assert.ok(await screen.findByText('No tickets on this page.'));
+  assert.equal((screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled, true);
+  view.unmount();
+  reply = () => ({ ok: false, status: 500 });
+  render(<CustomerTicketListView />);
+  assert.ok(await screen.findByRole('alert'));
+  reply = () => ok({ tickets: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  assert.ok(await screen.findByText('No tickets on this page.'));
+});
+
+test('customer detail hides inaccessible tickets without revealing their contents', async () => {
+  reply = () => ({ ok: false, status: 404 });
+  const view = render(<CustomerTicketDetail id={ticket.id} />);
+  assert.ok(await screen.findByText('Ticket not found or unavailable.'));
+  assert.equal(requests[0].url, `/api/customer/tickets/${ticket.id}`);
+  assert.doesNotMatch(view.container.textContent!, /Campaign issue|Needs help|Ada/);
+  assert.equal(requests.some((r) => r.url.endsWith('/comments')), false);
+  assert.equal(view.container.querySelector('form'), null);
+});
+
+test('customer detail renders chronological mixed-author comments, progress and no admin controls', async () => {
+  const older = { id: 'a', body: '<script>alert(1)</script>', administrator_name: 'admin@example.test', customer_name: null, created_at: '2026-01-01T00:00:00Z' };
+  const newer = { id: 'b', body: 'My update', administrator_name: null, customer_name: 'owner@example.test', created_at: '2026-01-02T00:00:00Z' };
+  reply = (url) => ok(url.endsWith('/comments') ? { comments: [newer, older] } : { ticket });
+  const view = render(<CustomerTicketDetail id={ticket.id} />);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('.comment-history li').length, 2));
+  assert.equal(requests.find((r) => r.url.endsWith('/comments'))?.url, `/api/customer/tickets/${ticket.id}/comments`);
+  assert.match(view.container.textContent!, /Status: Open · Priority: Normal/);
+  const entries = view.container.querySelectorAll('.comment-history li');
+  assert.match(entries[0].textContent!, /Administrator: admin@example.test/);
+  assert.match(entries[1].textContent!, /Customer: owner@example.test/);
+  assert.equal(entries[0].querySelector('time')?.getAttribute('datetime'), older.created_at);
+  assert.equal(entries[0].querySelector('.comment-body')?.textContent, older.body);
+  assert.equal(entries[0].querySelector('script'), null);
+  assert.equal(view.container.querySelector('[name="status"], [name="priority"], [name="customer_id"]'), null);
+  assert.doesNotMatch(view.container.textContent!, /Edit ticket|Delete ticket|Link customer account|Save changes/);
+});
+
+test('customer comments validate, post only the body, refresh and preserve a failed draft', async () => {
+  let created = false;
+  const comment = { id: 'c', body: 'Follow up', customer_name: 'owner@example.test', administrator_name: null, created_at: '2026-01-03T00:00:00Z' };
+  reply = (url, init) => url.endsWith('/comments') ? (init?.method === 'POST'
+    ? (created ? ok({ comment }) : { ok: false, status: 500 }) : ok({ comments: created ? [comment] : [] })) : ok({ ticket });
+  render(<CustomerTicketDetail id={ticket.id} />);
+  assert.ok(await screen.findByText('No comments yet.'));
+  const input = screen.getByLabelText('Add a comment') as HTMLTextAreaElement;
+  assert.equal(input.maxLength, 5000);
+  fireEvent.change(input, { target: { value: '   ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByRole('alert'));
+  assert.equal(requests.some((r) => r.init?.method === 'POST'), false);
+  fireEvent.change(input, { target: { value: ' Follow up ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.match((await screen.findByRole('alert')).textContent!, /Unable to add comment/);
+  assert.equal(input.value, ' Follow up ');
+  created = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+  assert.ok(await screen.findByText('Follow up'));
+  assert.equal(input.value, '');
+  const posts = requests.filter((r) => r.init?.method === 'POST');
+  assert.equal(posts[1].url, `/api/customer/tickets/${ticket.id}/comments`);
+  assert.equal(posts[1].init?.credentials, 'same-origin');
+  assert.deepEqual(JSON.parse(posts[1].init?.body as string), { body: 'Follow up' });
+});
+
+test('comment ownership loss removes ticket data and sign-out calls only customer session endpoint', async () => {
+  reply = (url) => url.endsWith('/comments') ? { ok: false, status: 404 } : ok({ ticket });
+  const view = render(<CustomerTicketDetail id={ticket.id} />);
+  assert.ok(await screen.findByText('Ticket not found or unavailable.'));
+  assert.doesNotMatch(view.container.textContent!, /Campaign issue|Needs help/);
+  view.unmount();
+  reply = () => ok({ ok: true });
+  const originalWindow = globalThis.window;
+  const destinations: string[] = [];
+  Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
+  try {
+    render(<CustomerSignOutButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']));
+  } finally { Object.assign(globalThis, { window: originalWindow }); }
+  assert.equal(requests.at(-1)?.url, '/api/customer/sign-out');
+  assert.equal(requests.at(-1)?.init?.method, 'POST');
+  assert.equal(requests.at(-1)?.init?.credentials, 'same-origin');
 });
