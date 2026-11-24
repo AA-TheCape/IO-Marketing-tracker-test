@@ -22,9 +22,31 @@ export function getDatabaseConfig(): DatabaseConfig {
     throw new Error("Configure database TLS through DATABASE_CA_CERT, not DATABASE_URL parameters");
   }
 
-  const ca = process.env.DATABASE_CA_CERT;
+  const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n");
+  if (!ca?.includes("-----BEGIN CERTIFICATE-----") || !ca.includes("-----END CERTIFICATE-----")) {
+    throw new Error("DATABASE_CA_CERT must contain a trusted PEM CA certificate");
+  }
   return {
     connectionString,
     ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
   };
+}
+
+/** Shared validated settings for ticket routes and the application pool. */
+export function getServerConfig(): { databaseUrl: string; databaseCaCert: string; appOrigin: string } {
+  const database = getDatabaseConfig();
+  const databaseCaCert = database.ssl.ca;
+  if (!databaseCaCert?.includes("-----BEGIN CERTIFICATE-----") ||
+      !databaseCaCert.includes("-----END CERTIFICATE-----")) {
+    throw new Error("DATABASE_CA_CERT must contain a trusted PEM CA certificate");
+  }
+  const appOrigin = process.env.APP_ORIGIN;
+  if (!appOrigin || !/^https:\/\/[^/]+$/.test(appOrigin)) {
+    throw new Error("APP_ORIGIN must be a canonical HTTPS origin");
+  }
+  const origin = new URL(appOrigin);
+  if (origin.origin !== appOrigin || origin.username || origin.password) {
+    throw new Error("APP_ORIGIN must be a canonical HTTPS origin");
+  }
+  return { databaseUrl: database.connectionString, databaseCaCert, appOrigin };
 }

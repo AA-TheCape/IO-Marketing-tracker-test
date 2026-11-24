@@ -2,31 +2,43 @@
   "name": "marketing-tracker",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "migrate": "node scripts/migrate.mjs",
+    "bootstrap:admin": "node scripts/bootstrap-admin.mjs",
+    "test:schema": "node --test tests/*.test.mjs",
+    "test:ui": "node --import tsx --test tests/ui.test.tsx",
     "provision-admin": "node scripts/provision-admin.mjs",
     "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
     "test:auth-ui": "node --test tests/auth-ui.test.mjs",
     "test:campaigns": "node --experimental-strip-types --test tests/campaigns.test.mjs",
-    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs",
-    "test:lead-ui": "node --test tests/lead-ui.test.mjs"
+    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs tests/lead-discovery.test.mjs",
+    "test:lead-ui": "node --test tests/lead-ui.test.mjs tests/campaign-ui.test.mjs",
+    "release:validate": "npm run typecheck && npm run build && npm run test:schema && npm run test:ui && npm run test:auth-ui && npm run test:campaigns && npm run test:leads && npm run test:lead-ui"
   },
   "dependencies": {
     "next": "16.4.6",
     "pg": "^8.23.1",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "jsdom": "^26.1.0",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3"
   }
 }

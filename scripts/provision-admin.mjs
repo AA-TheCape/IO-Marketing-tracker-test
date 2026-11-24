@@ -4,6 +4,7 @@
 import { randomBytes, scrypt as scryptCallback } from "node:crypto";
 import { promisify } from "node:util";
 import pg from "pg";
+import { connectionSettings } from "./migrate.mjs";
 
 const scrypt = promisify(scryptCallback);
 
@@ -23,27 +24,20 @@ async function main() {
   if (Buffer.byteLength(password) < 12 || Buffer.byteLength(password) > 1024 || /[\r\n\0]/.test(password)) {
     throw new Error("Password must be 12–1024 UTF-8 bytes with no newline or NUL");
   }
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is required");
-  const url = new URL(connectionString);
-  if (!["postgres:", "postgresql:"].includes(url.protocol) ||
-      [...url.searchParams.keys()].some((key) => key.toLowerCase().startsWith("ssl"))) {
-    throw new Error("Use a PostgreSQL URL with TLS configured via DATABASE_CA_CERT");
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) {
+    throw new Error("ADMIN_EMAIL is required for the shared administrator record");
   }
   const salt = randomBytes(16);
   const key = await scrypt(password, salt, 32, { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 });
   const hash = `scrypt$16384$8$1$${salt.toString("base64url")}$${key.toString("base64url")}`;
   key.fill(0);
-  const client = new pg.Client({
-    connectionString,
-    ssl: { rejectUnauthorized: true, ...(process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {}) },
-    connectionTimeoutMillis: 5_000,
-  });
+  const client = new pg.Client(connectionSettings('application'));
   try {
     await client.connect();
     // The singleton UNIQUE constraint arbitrates concurrent provisioning attempts.
     const result = await client.query(
-      "INSERT INTO administrators (password_hash) VALUES ($1) ON CONFLICT (singleton) DO NOTHING RETURNING id", [hash]);
+      "INSERT INTO administrators (email, password_hash) VALUES ($1, $2) ON CONFLICT (singleton) DO NOTHING RETURNING id", [email, hash]);
     if (result.rowCount !== 1) throw new Error("An administrator already exists; provisioning refused");
     console.info("First administrator provisioned");
   } finally {

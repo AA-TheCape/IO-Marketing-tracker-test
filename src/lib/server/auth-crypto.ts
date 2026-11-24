@@ -1,9 +1,11 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { verifyPassword as verifyTicketPassword } from "./auth-primitives.mjs";
 const PARAMETERS = { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 } as const;
 // Fixed, well-formed dummy verifier prevents a nonexistent account from skipping KDF work.
 const DUMMY_HASH = `scrypt$16384$8$1$${Buffer.alloc(16).toString("base64url")}$${Buffer.alloc(32).toString("base64url")}`;
 
 export async function verifyPassword(password: string, storedHash: string | null): Promise<boolean> {
+  if (storedHash?.startsWith("scrypt:v1:")) return verifyTicketPassword(password, storedHash);
   const hash = storedHash ?? DUMMY_HASH;
   const parts = hash.split("$");
   if (parts.length !== 6 || parts[0] !== "scrypt" || parts[1] !== "16384" || parts[2] !== "8" || parts[3] !== "1" ||

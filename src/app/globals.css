@@ -1,54 +1,30 @@
 :root {
   color-scheme: light;
   font-family: system-ui, sans-serif;
-  color: #18243a;
-  background: #f4f7fb;
+  background: #f5f7fb;
+  color: #172033;
 }
 
 * { box-sizing: border-box; }
-
 body { margin: 0; }
-
-.shell {
-  max-width: 72rem;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: clamp(2rem, 6vw, 6rem);
-}
-
-h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.12; }
-p { max-width: 42rem; line-height: 1.6; }
-.eyebrow { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.site-header, .site-nav, .section-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.site-header { justify-content: space-between; border-bottom: 1px solid #b8c6d8; padding-bottom: 1rem; }
-.site-nav a[aria-current="page"] { font-weight: 700; text-decoration-thickness: 3px; }
-.brand { font-weight: 700; }
-.page-content { padding-top: 2rem; }
-.sign-in { max-width: 26rem; margin: 10vh auto 0; }
-.sign-in form { display: grid; gap: 0.75rem; }
-input, button, textarea { font: inherit; padding: 0.65rem; }
-.campaign-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2rem; margin-top: 2rem; }
-.campaign-list { list-style: none; padding: 0; }
-.campaign-list li, .campaign-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.campaign-list li { justify-content: space-between; border-bottom: 1px solid #b8c6d8; padding: 0.75rem 0; }
-.campaigns form { display: grid; gap: 0.75rem; }
-.campaigns form input, .campaigns form textarea { width: 100%; }
-.campaigns form textarea { min-height: 7rem; }
-.campaigns dt { font-weight: 700; }
-.campaigns dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lead-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
-@media (max-width: 54rem) { .lead-layout { grid-template-columns: minmax(0, 1fr); } }
-.lead-filters, .lead-form { display: grid; gap: 0.75rem; margin: 1rem 0; }
-.lead-form { max-width: 34rem; }
-.lead-field { display: grid; gap: 0.75rem; }
-.lead-list { list-style: none; padding: 0; }
-.lead-list li, .lead-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.lead-list li { border-bottom: 1px solid #b8c6d8; padding: 0.75rem 0; overflow-wrap: anywhere; }
-.lead-counts { overflow-x: auto; }
-.lead-counts th, .lead-counts td { border-bottom: 1px solid #b8c6d8; padding: 0.5rem; text-align: left; }
-.lead-counts table { border-collapse: collapse; }
-.leads dt { font-weight: 700; }
-.leads dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-button { cursor: pointer; }
-button:disabled { cursor: wait; }
-[role="alert"] { color: #a12020; }
+.app-shell { max-width: 70rem; margin: 0 auto; padding: 0 1.5rem; }
+.site-header { padding: 1.25rem 0; border-bottom: 1px solid #c8d1df; }
+.site-name { font-weight: 700; }
+main { padding: 2rem 0; }
+:focus-visible { outline: 3px solid #225eb8; outline-offset: 3px; }
+nav, .heading-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.filters { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.ticket-form { display: grid; gap: 1rem; max-width: 42rem; }
+.ticket-form > div, .filters > div { display: grid; gap: .35rem; }
+input, select, textarea { font: inherit; padding: .5rem; max-width: 100%; border: 1px solid #7b879b; border-radius: .25rem; }
+.ticket-form input, .ticket-form textarea, .ticket-form select { width: 100%; }
+button { font: inherit; padding: .5rem .8rem; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+.ticket-results { list-style: none; padding: 0; }
+.ticket-results li { display: grid; gap: .25rem; padding: 1rem 0; border-bottom: 1px solid #c8d1df; }
+.danger-zone { margin-top: 2rem; border-top: 1px solid #a34848; padding-top: 1rem; }
+.ticket-comments { margin-top: 2rem; border-top: 1px solid #c8d1df; padding-top: 1rem; }
+.comment-history { list-style: none; padding: 0; max-width: 42rem; }
+.comment-history li { border-bottom: 1px solid #c8d1df; padding: .5rem 0; }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+[role="alert"] { color: #962b2b; }

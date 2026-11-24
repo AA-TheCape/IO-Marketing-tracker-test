@@ -45,7 +45,7 @@ test("both routes authenticate reads and counts aggregate directly from indexed 
   const listRoute = readFileSync(new URL("../src/app/api/leads/route.ts", import.meta.url), "utf8");
   const countsRoute = readFileSync(new URL("../src/app/api/lead-counts/route.ts", import.meta.url), "utf8");
   const persistence = readFileSync(new URL("../src/lib/server/leads.ts", import.meta.url), "utf8");
-  const migration = readFileSync(new URL("../migrations/001_baseline.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../migrations/0002_campaigns_and_leads.sql", import.meta.url), "utf8");
   for (const route of [listRoute, countsRoute]) {
     assert.match(route, /await guardRead\(request\)/);
     assert.match(route, /if \(!guard\.ok\) return guard\.response/);

@@ -1,6 +1,11 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { SESSION_COOKIE as TICKET_SESSION_COOKIE, tokenHash, validSessionToken, isAllowedWriteOrigin } from "./auth-primitives.mjs";
+import { getServerConfig } from "./config";
+import { getPool } from "./db";
 import type { ApiError, ApiErrorCode } from "../contracts";
 import { query } from "./db";
 import { newSessionToken, sessionTokenHash } from "./auth-crypto";
@@ -73,9 +78,9 @@ type GuardResult = { ok: true; administratorId: string } | { ok: false; response
 
 /** Use for every protected GET. Never rely on cookie presence without the database lookup. */
 export async function guardRead(request: Request): Promise<GuardResult> {
-  const administratorId = await administratorForToken(readSessionToken(request));
-  if (!administratorId) return { ok: false, response: authError("UNAUTHENTICATED", "Sign in required", 401) };
-  return { ok: true, administratorId };
+  const administrator = await requestAdministrator(request);
+  if (!administrator) return { ok: false, response: authError("UNAUTHENTICATED", "Sign in required", 401) };
+  return { ok: true, administratorId: administrator.id };
 }
 
 /** Use for every protected mutation; validates origin even for an unauthenticated request. */
@@ -83,4 +88,64 @@ export async function guardWrite(request: Request): Promise<GuardResult> {
   const rejected = checkWriteOrigin(request);
   if (rejected) return { ok: false, response: rejected };
   return guardRead(request);
+}
+
+// Ticket routes retain their original API and cookie contract. Both session types
+// resolve to the same administrator identity and enforce expiry and revocation.
+export type Administrator = { id: string; email: string };
+export async function currentAdministrator(token: string | undefined): Promise<Administrator | null> {
+  if (!validSessionToken(token)) return null;
+  const result = await getPool().query<Administrator>(
+    `SELECT a.id, a.email FROM administrator_sessions s
+     JOIN administrators a ON a.id = s.administrator_id
+     WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, [tokenHash(token)]);
+  return result.rows[0] ?? null;
+}
+export async function pageAdministrator(): Promise<Administrator> {
+  const ticketToken = (await cookies()).get(TICKET_SESSION_COOKIE)?.value;
+  const ticketAdmin = await currentAdministrator(ticketToken);
+  if (ticketAdmin) return ticketAdmin;
+  const campaignToken = (await cookies()).get(SESSION_COOKIE)?.value;
+  const id = await administratorForToken(campaignToken ?? null);
+  if (id) {
+    const result = await query<Administrator>("SELECT id, email FROM administrators WHERE id = $1", [id]);
+    if (result.rows[0]) return result.rows[0];
+  }
+  redirect('/sign-in');
+}
+export async function requestAdministrator(request: Request): Promise<Administrator | null> {
+  const matches = (request.headers.get('cookie') ?? '').split(';').map(item => item.trim())
+    .filter(item => item.startsWith(`${TICKET_SESSION_COOKIE}=`));
+  if (matches.length === 1) {
+    const admin = await currentAdministrator(matches[0].slice(TICKET_SESSION_COOKIE.length + 1));
+    if (admin) return admin;
+  }
+  const id = await administratorForToken(readSessionToken(request));
+  if (!id) return null;
+  const result = await query<Administrator>("SELECT id, email FROM administrators WHERE id = $1", [id]);
+  return result.rows[0] ?? null;
+}
+export async function revokeTicketSession(request: Request): Promise<void> {
+  const matches = (request.headers.get('cookie') ?? '').split(';').map(item => item.trim())
+    .filter(item => item.startsWith(`${TICKET_SESSION_COOKIE}=`));
+  const token = matches.length === 1 ? matches[0].slice(TICKET_SESSION_COOKIE.length + 1) : undefined;
+  if (validSessionToken(token)) {
+    await getPool().query('UPDATE administrator_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL',
+      [tokenHash(token)]);
+  }
+}
+export function clearTicketCookie(response: NextResponse): void {
+  response.cookies.set(TICKET_SESSION_COOKIE, '', {
+    secure: true, httpOnly: true, sameSite: 'strict', path: '/', maxAge: 0,
+  });
+}
+export async function requireAdministrator(request: Request): Promise<Administrator | Response> {
+  return (await requestAdministrator(request)) ?? Response.json({ error: 'Unauthorized' }, { status: 401 });
+}
+export function requireWriteOrigin(request: Request): Response | null {
+  let origin: string;
+  try { origin = getServerConfig().appOrigin; }
+  catch { return Response.json({ error: 'Invalid Origin' }, { status: 403 }); }
+  return isAllowedWriteOrigin(request.headers.get('origin'), origin) ? null :
+    Response.json({ error: 'Invalid Origin' }, { status: 403 });
 }

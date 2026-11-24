@@ -60,7 +60,7 @@ test("create and patch body caps include maximum multibyte and escaped Unicode f
   }
   const parser = readFileSync(new URL("../src/lib/server/campaign-http.ts", import.meta.url), "utf8");
   assert.match(parser, /if \(size > maxBytes\)/);
-  const schema = readFileSync(new URL("../migrations/001_baseline.sql", import.meta.url), "utf8");
+  const schema = readFileSync(new URL("../migrations/0002_campaigns_and_leads.sql", import.meta.url), "utf8");
   assert.match(schema, /length\(description\) <= 5000/);
 });
 
