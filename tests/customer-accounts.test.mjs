@@ -50,7 +50,7 @@ test('account routes are administrator-only, Origin-checked and do not return se
   const collection = await source('../src/app/api/admin/customer-accounts/route.ts');
   const rotation = await source('../src/app/api/admin/customer-accounts/[id]/credential/route.ts');
   const domain = await source('../src/lib/server/customer-accounts.ts');
-  const migration = await source('../migrations/0002_customer_identity.sql');
+  const migration = await source('../migrations/0003_customer_identity.sql');
   const signIn = await source('../src/app/api/customer/sign-in/route.ts');
   for (const route of [collection, rotation]) {
     assert.match(route, /requireAdministrator\(request\)/);

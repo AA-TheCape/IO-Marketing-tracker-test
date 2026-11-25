@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
+import { AuthProvider } from '@/components/auth-provider';
 
 export const metadata: Metadata = {
   title: 'Marketing Tracker',
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <header className="site-header">
             <span className="site-name">Marketing Tracker</span>
           </header>
-          <main id="main-content">{children}</main>
+          <main id="main-content"><AuthProvider>{children}</AuthProvider></main>
         </div>
       </body>
     </html>

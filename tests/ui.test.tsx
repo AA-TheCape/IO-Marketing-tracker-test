@@ -44,7 +44,7 @@ test('customer sign-in submits only credentials to the customer session API and 
   Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    await waitFor(() => assert.deepEqual(destinations, ['/customer/tickets']));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/tickets']), { container: dom.window.document });
   } finally {
     Object.assign(globalThis, { window: originalWindow });
   }
@@ -92,7 +92,7 @@ test('customer issue form submits only bounded contact and issue fields and navi
   Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
-    await waitFor(() => assert.deepEqual(destinations, [`/customer/tickets/${ticket.id}`]));
+    await waitFor(() => assert.deepEqual(destinations, [`/customer/tickets/${ticket.id}`]), { container: dom.window.document });
   } finally {
     Object.assign(globalThis, { window: originalWindow });
   }
@@ -140,7 +140,7 @@ test('expired customer submission redirects to customer sign-in, not administrat
   Object.assign(globalThis, { window: { location: { assign: (path: string) => destinations.push(path) } } });
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Submit issue' }));
-    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']), { container: dom.window.document });
   } finally {
     Object.assign(globalThis, { window: originalWindow });
   }
@@ -445,7 +445,7 @@ test('comment ownership loss removes ticket data and sign-out calls only custome
   try {
     render(<CustomerSignOutButton />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']));
+    await waitFor(() => assert.deepEqual(destinations, ['/customer/sign-in']), { container: dom.window.document });
   } finally { Object.assign(globalThis, { window: originalWindow }); }
   assert.equal(requests.at(-1)?.url, '/api/customer/sign-out');
   assert.equal(requests.at(-1)?.init?.method, 'POST');

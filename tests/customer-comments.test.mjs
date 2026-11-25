@@ -47,7 +47,7 @@ test('both projections include administrator and customer authors, oldest first;
 
 test('customer append locks current ownership and active status before insertion, preserving immutable earlier comments', async () => {
   const domain = await source('../src/lib/server/comments.ts');
-  const schema = await source('../migrations/0002_customer_identity.sql');
+  const schema = await source('../migrations/0003_customer_identity.sql');
   const baseline = await source('../migrations/0001_baseline.sql');
   const linking = await source('../src/app/api/tickets/[id]/customer/route.ts');
   const tickets = await source('../src/lib/server/tickets.ts');

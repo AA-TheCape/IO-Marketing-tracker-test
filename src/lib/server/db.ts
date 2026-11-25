@@ -1,5 +1,5 @@
 import 'server-only';
-import { Pool } from 'pg';
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { getServerConfig } from './config';
 
 // A single process-wide pool also survives Next.js development module reloads.
@@ -24,4 +24,23 @@ export function getPool(): Pool {
   return globalPool.__marketingTrackerPool;
 }
 
-// Callers use getPool().query(sql, [values]) so all user-supplied data is bound.
+/** Bound application queries share the ticket and campaign pool. */
+export function query<T extends QueryResultRow = QueryResultRow>(text: string, values: readonly unknown[] = []): Promise<QueryResult<T>> {
+  return getPool().query<T>(text, [...values]);
+}
+
+export async function withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await getPool().connect();
+  let discard = false;
+  try {
+    await client.query('BEGIN');
+    const value = await work(client);
+    await client.query('COMMIT');
+    return value;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
+    throw error;
+  } finally {
+    client.release(discard);
+  }
+}

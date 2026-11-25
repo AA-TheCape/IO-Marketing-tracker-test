@@ -14,7 +14,9 @@
     "migrate": "node scripts/migrate.mjs",
     "bootstrap:admin": "node scripts/bootstrap-admin.mjs",
     "test:schema": "node --test tests/*.test.mjs",
-    "test:ui": "node --import tsx --test tests/ui.test.tsx"
+    "test:ui": "node --import tsx --test tests/ui.test.tsx",
+    "provision-admin": "node scripts/provision-admin.mjs",
+    "release:validate": "npm run typecheck && npm run build && npm run test:schema && npm run test:ui"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -25,6 +27,7 @@
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const email = data.email;
   const password = data.password;
   // A dummy KDF run for unknown users reduces account-existence timing leaks.
-  const validEmail = typeof email === 'string' && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const validEmail = typeof email === 'string' && email.length <= 320 && !/[\x00-\x1f\x7f]/.test(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const result = validEmail ? await getPool().query<{ id: string; password_hash: string }>(
     'SELECT id, password_hash FROM administrators WHERE lower(email) = lower($1)', [email],
   ) : { rows: [] };

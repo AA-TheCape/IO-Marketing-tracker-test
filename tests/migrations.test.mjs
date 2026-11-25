@@ -31,8 +31,9 @@ test('baseline contains the Feature 1 schema and leaves room for additive custom
 });
 
 test('customer schema appends to the baseline without changing historical ownership or attribution', async () => {
-  const [baseline, customer] = await loadMigrations();
-  assert.equal(customer.name, '0002_customer_identity.sql');
+  const [baseline, campaign, customer] = await loadMigrations();
+  assert.equal(campaign.name, '0002_campaigns_and_leads.sql');
+  assert.equal(customer.name, '0003_customer_identity.sql');
   assert.match(baseline.sql, /administrator_id uuid NOT NULL REFERENCES administrators\(id\) ON DELETE RESTRICT/);
   assert.match(baseline.sql, /CREATE TRIGGER ticket_comments_immutable BEFORE UPDATE OR DELETE ON ticket_comments/);
   assert.doesNotMatch(baseline.sql, /customer_accounts|customer_author_id uuid|customer_id uuid/);
