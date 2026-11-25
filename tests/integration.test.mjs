@@ -25,6 +25,24 @@ test('both provisioning encodings authenticate against the shared administrator'
   assert.match(await source('../src/app/api/admin/sign-out/route.ts'), /UPDATE administrator_sessions SET revoked_at/);
 });
 
+test('both protected APIs accept either administrator session and both sign-outs revoke both sessions', async () => {
+  const auth = await source('../src/lib/server/auth.ts');
+  assert.match(auth, /guardRead\(request: Request\)[\s\S]*?requestAdministrator\(request\)/);
+  assert.match(auth, /requireAdministrator\(request: Request\)[\s\S]*?requestAdministrator\(request\)/);
+  assert.match(auth, /requestAdministrator\(request: Request\)[\s\S]*?currentAdministrator\(/);
+  assert.match(auth, /requestAdministrator\(request: Request\)[\s\S]*?administratorForToken\(readSessionToken\(request\)\)/);
+  assert.match(auth, /currentAdministrator\([\s\S]*?revoked_at IS NULL AND s\.expires_at > now\(\)/);
+  assert.match(auth, /administratorForToken\([\s\S]*?revoked_at IS NULL AND s\.expires_at > now\(\)/);
+  for (const path of ['../src/app/api/auth/logout/route.ts', '../src/app/api/admin/sign-out/route.ts']) {
+    const route = await source(path);
+    assert.match(route, /revokeSession\(readSessionToken\(request\)\)/);
+    assert.match(route, /revokeTicketSession\(request\)|administrator_sessions SET revoked_at/,
+      'both sign-outs must revoke the legacy ticket session');
+    assert.match(route, /clearSessionCookie\(response\)/);
+    assert.match(route, /clearTicketCookie\(response\)|response\.cookies\.set\(SESSION_COOKIE, ''/);
+  }
+});
+
 test('migration history preserves the released ticket baseline and adds campaign tables without duplicate admins', async () => {
   const [ticket, campaign] = await loadMigrations();
   assert.equal(ticket.name, '0001_baseline.sql');
