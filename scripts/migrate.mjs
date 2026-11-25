@@ -42,7 +42,7 @@ export function connectionSettings(role = 'migration') {
   const databaseUrl = role === 'application' ? process.env.DATABASE_URL : process.env.MIGRATION_DATABASE_URL;
   const ca = (role === 'application' ? process.env.DATABASE_CA_CERT : process.env.MIGRATION_DATABASE_CA_CERT)?.replace(/\\n/g, '\n');
   if (!databaseUrl || !ca?.includes('-----BEGIN CERTIFICATE-----') || !ca.includes('-----END CERTIFICATE-----')) {
-    throw new Error('MIGRATION_DATABASE_URL and a PEM MIGRATION_DATABASE_CA_CERT are required');
+    throw new Error('A database URL and PEM CA certificate are required for the selected role');
   }
   let url;
   try { url = new URL(databaseUrl); } catch { throw new Error('Invalid DATABASE_URL'); }

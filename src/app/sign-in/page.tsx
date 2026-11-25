@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -52,5 +53,6 @@ export default function SignIn() {
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </form>
+    <p>Use the <Link href="/admin/sign-in">email and password sign-in</Link> for ticket administration.</p>
   </section>;
 }

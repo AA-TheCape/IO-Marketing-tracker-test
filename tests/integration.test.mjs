@@ -7,6 +7,23 @@ import { verifyPassword } from '../src/lib/server/auth-crypto.ts';
 
 const source = (file) => readFile(new URL(file, import.meta.url), 'utf8');
 
+test('single root route exposes ticket entry and campaign workspace without bypassing protected layouts', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const app = new URL('../src/app/', import.meta.url);
+  const root = await source('../src/app/page.tsx');
+  assert.match(root, /href="\/tickets"/);
+  assert.match(root, /href="\/campaigns"/);
+  assert.match(root, /href="\/leads"/);
+  const groups = (await readdir(app, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && /^\(.*\)$/.test(entry.name));
+  for (const group of groups) {
+    assert.ok(!(await readdir(new URL(`${group.name}/`, app))).includes('page.tsx'),
+      `${group.name} must not declare a second root page`);
+  }
+  assert.match(await source('../src/app/(protected)/layout.tsx'), /ProtectedShell/);
+  assert.match(await source('../src/app/tickets/layout.tsx'), /pageAdministrator\(\)/);
+});
+
 test('both provisioning encodings authenticate against the shared administrator', async () => {
   const password = 'a long private secret';
   assert.equal(await verifyPassword(password, await hashPassword(password)), true);
@@ -75,7 +92,8 @@ test('migration and application settings are separate, TLS-verifying and fail cl
     }
   }
   const config = await source('../src/lib/server/config.ts');
-  assert.match(config, /rejectUnauthorized: true/);
+  const pool = await source('../src/lib/server/db.ts');
+  assert.match(pool, /rejectUnauthorized: true/);
   assert.match(config, /DATABASE_CA_CERT/);
   assert.match(config, /APP_ORIGIN/);
 });

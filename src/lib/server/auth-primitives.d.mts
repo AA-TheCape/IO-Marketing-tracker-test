@@ -1,4 +1,5 @@
 export const SESSION_COOKIE: string;
+export const CUSTOMER_SESSION_COOKIE: string;
 export const SESSION_DURATION_SECONDS: number;
 export function validPassword(password: unknown): password is string;
 export function hashPassword(password: string): Promise<string>;

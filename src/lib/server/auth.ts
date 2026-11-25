@@ -3,7 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE as TICKET_SESSION_COOKIE, tokenHash, validSessionToken, isAllowedWriteOrigin } from "./auth-primitives.mjs";
+import { CUSTOMER_SESSION_COOKIE, SESSION_COOKIE as TICKET_SESSION_COOKIE, tokenHash, validSessionToken, isAllowedWriteOrigin } from "./auth-primitives.mjs";
 import { getServerConfig } from "./config";
 import { getPool } from "./db";
 import type { ApiError, ApiErrorCode } from "../contracts";
@@ -92,6 +92,43 @@ export async function guardWrite(request: Request): Promise<GuardResult> {
 
 // Ticket routes retain their original API and cookie contract. Both session types
 // resolve to the same administrator identity and enforce expiry and revocation.
+export type Customer = { id: string; email: string };
+
+// Never accept an identity from request data. Reject duplicate cookies rather than
+// allowing a proxy and the application to disagree about which token was used.
+export function requestSessionToken(request: Request, name: string): string | undefined {
+  const matches = (request.headers.get('cookie') ?? '').split(';').map((item) => item.trim())
+    .filter((item) => item.startsWith(`${name}=`));
+  return matches.length === 1 ? matches[0].slice(name.length + 1) : undefined;
+}
+
+export async function currentCustomer(token: string | undefined): Promise<Customer | null> {
+  if (!validSessionToken(token)) return null;
+  const result = await getPool().query<Customer>(
+    `SELECT a.id, a.email FROM customer_sessions s
+     JOIN customer_accounts a ON a.id = s.customer_id
+     WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
+    [tokenHash(token)],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function pageCustomer(): Promise<Customer> {
+  const token = (await cookies()).get(CUSTOMER_SESSION_COOKIE)?.value;
+  const customer = await currentCustomer(token);
+  if (!customer) redirect('/customer/sign-in');
+  return customer;
+}
+
+export async function requestCustomer(request: Request): Promise<Customer | null> {
+  return currentCustomer(requestSessionToken(request, CUSTOMER_SESSION_COOKIE));
+}
+
+export async function requireCustomer(request: Request): Promise<Customer | Response> {
+  return (await requestCustomer(request)) ?? Response.json({ error: 'Unauthorized' }, { status: 401 });
+}
+
+
 export type Administrator = { id: string; email: string };
 export async function currentAdministrator(token: string | undefined): Promise<Administrator | null> {
   if (!validSessionToken(token)) return null;

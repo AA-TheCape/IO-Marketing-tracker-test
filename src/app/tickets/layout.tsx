@@ -7,9 +7,7 @@ export default async function TicketsLayout({ children }: { children: ReactNode 
   const admin = await pageAdministrator();
   return <>
     <nav aria-label="Administrator navigation">
-      <span>Signed in as {admin.email}</span>
-      <Link href="/campaigns">Campaigns</Link> <Link href="/leads">Leads</Link> <Link href="/tickets">Tickets</Link>
-      <SignOutButton />
+      <span>Signed in as {admin.email}</span> <Link href="/campaigns">Campaigns</Link> <Link href="/leads">Leads</Link> <Link href="/tickets">Tickets</Link> <Link href="/tickets/customers">Customer accounts</Link> <SignOutButton />
     </nav>
     {children}
   </>;

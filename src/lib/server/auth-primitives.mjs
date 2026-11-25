@@ -5,6 +5,7 @@ const scrypt = promisify(scryptCallback);
 const params = { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 };
 const keyLength = 64;
 export const SESSION_COOKIE = '__Host-admin_session';
+export const CUSTOMER_SESSION_COOKIE = '__Host-customer_session';
 export const SESSION_DURATION_SECONDS = 12 * 60 * 60;
 
 export function validPassword(password) {

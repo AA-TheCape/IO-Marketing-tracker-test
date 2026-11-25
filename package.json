@@ -13,15 +13,10 @@
     "typecheck": "next typegen && tsc --noEmit",
     "migrate": "node scripts/migrate.mjs",
     "bootstrap:admin": "node scripts/bootstrap-admin.mjs",
-    "test:schema": "node --test tests/*.test.mjs",
+    "test:schema": "node --import tsx --test tests/*.test.mjs",
     "test:ui": "node --import tsx --test tests/ui.test.tsx",
     "provision-admin": "node scripts/provision-admin.mjs",
-    "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
-    "test:auth-ui": "node --test tests/auth-ui.test.mjs",
-    "test:campaigns": "node --experimental-strip-types --test tests/campaigns.test.mjs",
-    "test:leads": "node --experimental-strip-types --test tests/leads.test.mjs tests/lead-discovery.test.mjs",
-    "test:lead-ui": "node --test tests/lead-ui.test.mjs tests/campaign-ui.test.mjs",
-    "release:validate": "npm run typecheck && npm run build && npm run test:schema && npm run test:ui && npm run test:auth-ui && npm run test:campaigns && npm run test:leads && npm run test:lead-ui"
+    "release:validate": "npm run typecheck && npm run build && npm run test:schema && npm run test:ui"
   },
   "dependencies": {
     "next": "16.4.6",

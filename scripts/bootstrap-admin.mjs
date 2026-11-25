@@ -17,7 +17,7 @@ async function main() {
   password = password.replace(/\r?\n$/, '');
   const passwordHash = await hashPassword(password);
   password = '';
-  const client = new pg.Client(connectionSettings('application'));
+  const client = new pg.Client(connectionSettings());
   await client.connect();
   try {
     await client.query('BEGIN');

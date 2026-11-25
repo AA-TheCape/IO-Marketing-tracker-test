@@ -74,6 +74,21 @@ export function validateTicketBody(value: unknown, mode: 'create' | 'patch'): Ti
   return data as TicketInput | TicketPatch;
 }
 
+// Customer submissions cannot supply administrative fields or ownership, even when
+// their values happen to match the defaults. Contact email is not an identity.
+export function validateCustomerTicketBody(value: unknown): TicketInput | null {
+  if (!record(value) || Object.keys(value).some((key) =>
+    !['customer_name', 'customer_email', 'customer_phone', 'subject', 'description'].includes(key))) return null;
+  const input = validateTicketBody(value, 'create');
+  return input ? { ...input, status: 'open', priority: 'normal' } : null;
+}
+
+export function validateCustomerTicketList(params: URLSearchParams): Pick<TicketListInput, 'page' | 'pageSize'> | null {
+  for (const key of params.keys()) if (key !== 'page' && key !== 'pageSize') return null;
+  const input = validateTicketList(params);
+  return input ? { page: input.page, pageSize: input.pageSize } : null;
+}
+
 export function validateTicketList(params: URLSearchParams): TicketListInput | null {
   const allowed = new Set(['search', 'status', 'priority', 'page', 'pageSize']);
   for (const key of params.keys()) if (!allowed.has(key) || params.getAll(key).length !== 1) return null;

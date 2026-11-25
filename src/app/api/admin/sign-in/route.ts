@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/server/db';
 import { requireWriteOrigin } from '@/lib/server/auth';
-import { verifyPassword } from '@/lib/server/auth-crypto';
-import { newSessionToken, tokenHash, validPassword, SESSION_COOKIE, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
+import { newSessionToken, tokenHash, verifyPassword, validPassword, SESSION_COOKIE, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
 import { readSignInBody } from '@/lib/server/sign-in-body.mjs';
 
 export async function POST(request: Request) {
@@ -18,12 +17,12 @@ export async function POST(request: Request) {
   const email = data.email;
   const password = data.password;
   // A dummy KDF run for unknown users reduces account-existence timing leaks.
-  const validEmail = typeof email === 'string' && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const validEmail = typeof email === 'string' && email.length <= 320 && !/[\x00-\x1f\x7f]/.test(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const result = validEmail ? await getPool().query<{ id: string; password_hash: string }>(
     'SELECT id, password_hash FROM administrators WHERE lower(email) = lower($1)', [email],
   ) : { rows: [] };
   const admin = result.rows[0];
-  const verified = await verifyPassword(typeof password === 'string' ? password : '', admin?.password_hash ?? null);
+  const verified = await verifyPassword(password, admin?.password_hash ?? null);
   if (!validEmail || !validPassword(password) || !admin || !verified) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
