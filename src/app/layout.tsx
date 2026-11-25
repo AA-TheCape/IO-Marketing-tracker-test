@@ -1,22 +1,18 @@
-import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-import './globals.css';
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import "./globals.css";
+import { AuthProvider } from "@/components/auth-provider";
 
 export const metadata: Metadata = {
-  title: 'Marketing Tracker',
-  description: 'Administrator ticket workspace',
+  title: "Marketing Tracker",
+  description: "Manual campaign and lead tracking",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
       <body>
-        <div className="app-shell">
-          <header className="site-header">
-            <span className="site-name">Marketing Tracker</span>
-          </header>
-          <main id="main-content">{children}</main>
-        </div>
+        <main className="shell"><AuthProvider>{children}</AuthProvider></main>
       </body>
     </html>
   );

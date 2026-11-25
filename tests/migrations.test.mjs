@@ -31,10 +31,15 @@ test('baseline contains the Feature 1 schema and leaves room for additive custom
 test('migration history is an immutable ordered prefix', async () => {
   const migrations = await loadMigrations();
   assert.deepEqual(pendingMigrations(migrations, []), migrations);
-  assert.deepEqual(pendingMigrations(migrations, [{ name: migrations[0].name, checksum: migrations[0].checksum }]), []);
+  assert.deepEqual(pendingMigrations(migrations, [{ name: migrations[0].name, checksum: migrations[0].checksum }]), migrations.slice(1));
+  assert.deepEqual(pendingMigrations(migrations, migrations.map(({ name, checksum }) => ({ name, checksum }))), []);
+  assert.match(migrations[1].sql, /ALTER TABLE administrators ADD COLUMN singleton/);
+  for (const table of ['sessions', 'campaigns', 'leads']) {
+    assert.match(migrations[1].sql, new RegExp(`CREATE TABLE ${table} \\(`));
+  }
   assert.throws(() => pendingMigrations(migrations, [{ name: migrations[0].name, checksum: 'changed' }]));
   assert.throws(() => pendingMigrations(migrations, [{ name: '0000_other.sql', checksum: migrations[0].checksum }]));
-  assert.throws(() => pendingMigrations(migrations, [{ name: migrations[0].name, checksum: migrations[0].checksum }, migrations[0]]));
+  assert.throws(() => pendingMigrations(migrations, [{ name: migrations[0].name, checksum: migrations[0].checksum }, { name: migrations[1].name, checksum: 'changed' }]));
 });
 
 test('migration numbering rejects gaps and duplicate versions', async () => {

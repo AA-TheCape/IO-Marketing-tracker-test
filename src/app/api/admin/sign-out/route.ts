@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireWriteOrigin } from '@/lib/server/auth';
+import { requireWriteOrigin, revokeSession, readSessionToken, clearSessionCookie } from '@/lib/server/auth';
 import { getPool } from '@/lib/server/db';
 import { SESSION_COOKIE, tokenHash, validSessionToken } from '@/lib/server/auth-primitives.mjs';
 
@@ -15,7 +15,9 @@ export async function POST(request: Request) {
       [tokenHash(token)],
     );
   }
+  await revokeSession(readSessionToken(request));
   const response = NextResponse.json({ ok: true });
+  clearSessionCookie(response);
   response.cookies.set(SESSION_COOKIE, '', {
     secure: true, httpOnly: true, sameSite: 'strict', path: '/', maxAge: 0,
   });

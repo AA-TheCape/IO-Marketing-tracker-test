@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/server/db';
 import { requireWriteOrigin } from '@/lib/server/auth';
-import { newSessionToken, tokenHash, verifyPassword, validPassword, SESSION_COOKIE, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
+import { verifyPassword } from '@/lib/server/auth-crypto';
+import { newSessionToken, tokenHash, validPassword, SESSION_COOKIE, SESSION_DURATION_SECONDS } from '@/lib/server/auth-primitives.mjs';
 import { readSignInBody } from '@/lib/server/sign-in-body.mjs';
 
 export async function POST(request: Request) {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     'SELECT id, password_hash FROM administrators WHERE lower(email) = lower($1)', [email],
   ) : { rows: [] };
   const admin = result.rows[0];
-  const verified = await verifyPassword(password, admin?.password_hash ?? null);
+  const verified = await verifyPassword(typeof password === 'string' ? password : '', admin?.password_hash ?? null);
   if (!validEmail || !validPassword(password) || !admin || !verified) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
