@@ -28,3 +28,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .comment-history li { border-bottom: 1px solid #c8d1df; padding: .5rem 0; }
 .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 [role="alert"] { color: #962b2b; }
+.attribution-report { margin: 2rem 0; }
+.attribution-table { overflow-x: auto; }
+.attribution-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.attribution-table th, .attribution-table td { padding: .6rem; border-bottom: 1px solid #c8d1df; overflow-wrap: anywhere; }
+.attribution-report .lead-actions { margin-top: 1rem; }

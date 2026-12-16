@@ -47,6 +47,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
       <nav aria-label="Main navigation" className="site-nav">
         <Link href="/campaigns" aria-current={pathname === "/campaigns" ? "page" : undefined}>Campaigns</Link>
         <Link href="/leads" aria-current={pathname === "/leads" ? "page" : undefined}>Leads</Link>
+        <Link href="/attribution" aria-current={pathname === "/attribution" ? "page" : undefined}>Attribution</Link>
         <Link href="/tickets" aria-current={pathname.startsWith("/tickets") ? "page" : undefined}>Tickets</Link>
       </nav>
       <button type="button" onClick={signOut} disabled={signingOut}>{signingOut ? "Signing out…" : "Sign out"}</button>
