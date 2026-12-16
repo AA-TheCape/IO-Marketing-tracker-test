@@ -5,12 +5,13 @@ import { withTransaction } from './db';
 
 /** Only call after verifying the Shopify delivery and validating the shop, ID and timestamp.
  * orderId is a positive decimal bigint string (not a JS number, which can lose precision).
- * orderCreatedAt is a valid, timezone-resolved instant. Email is optional and never persisted.
+ * orderCreatedAt is a validated UTC ISO string with six fractional digits, preserving
+ * microseconds for PostgreSQL timestamptz. Email is optional and never persisted.
  */
 export type VerifiedShopifyOrder = Readonly<{
   shopDomain: string;
   orderId: string;
-  orderCreatedAt: Date;
+  orderCreatedAt: string;
   email?: unknown;
 }>;
 

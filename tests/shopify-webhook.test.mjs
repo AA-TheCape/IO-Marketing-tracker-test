@@ -47,7 +47,7 @@ test('shop domain is canonical and order ID must fit positive PostgreSQL bigint'
 });
 
 test('creation requires a real timezone-resolved calendar instant; unusable email is absent', () => {
-  assert.equal(parseShopifyOrder(valid)?.orderCreatedAt.toISOString(), '2025-03-15T14:11:12.000Z');
+  assert.equal(parseShopifyOrder(valid)?.orderCreatedAt, '2025-03-15T14:11:12.000000Z');
   assert.equal(parseShopifyOrder(valid)?.email, 'person@example.com');
   for (const created_at of [undefined, null, 123, '2025-03-15', '2025-03-15T10:11:12',
     '2025-02-30T10:11:12Z', '2025-01-01T24:00:00Z', '2025-01-01T00:00:00+15:00',
@@ -56,6 +56,17 @@ test('creation requires a real timezone-resolved calendar instant; unusable emai
     assert.equal(parseShopifyOrder({ ...valid, email })?.email, null);
   }
   assert.equal(parseShopifyOrder({ ...valid, id: 12, email: undefined })?.orderId, '12');
+});
+
+test('creation preserves fractional microseconds when resolving timezones', () => {
+  for (const [created_at, expected] of [
+    ['2026-01-31T00:00:00.000500Z', '2026-01-31T00:00:00.000500Z'],
+    ['2026-01-30T19:00:00.000250-05:00', '2026-01-31T00:00:00.000250Z'],
+    ['2026-02-01T01:00:00.123456+01:00', '2026-02-01T00:00:00.123456Z'],
+    ['2026-01-31T00:00:00.1Z', '2026-01-31T00:00:00.100000Z'],
+  ]) {
+    assert.equal(parseShopifyOrder({ ...valid, created_at })?.orderCreatedAt, expected);
+  }
 });
 
 test('route gates processing on raw signature and exact topic/shop, returns identical private ack for duplicates', () => {

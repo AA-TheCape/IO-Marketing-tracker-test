@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeAttributionEmail } from '../src/lib/attribution-lead-validation.ts';
+import { parseShopifyOrder } from '../src/lib/server/shopify-webhook.ts';
 
 // Static SQL contract review: these checks do not claim a live PostgreSQL delivery.
 const service = readFileSync(new URL('../src/lib/server/order-attribution.ts', import.meta.url), 'utf8');
@@ -32,6 +33,25 @@ test('inclusive 30-day time boundaries and deterministic tied submissions', () =
   assert.equal(eligible(lower - 1), false);
   assert.equal(eligible(orderTime + 1), false);
   assert.match(schema, /attribution_leads_match_idx ON attribution_leads \(email, submitted_at DESC, id DESC\)/);
+});
+
+test('fractional order instant is used for both inclusive bounds and receipt insertion', () => {
+  const createdAt = parseShopifyOrder({ id: 1, created_at: '2026-01-31T00:00:00.000500Z' })?.orderCreatedAt;
+  assert.equal(createdAt, '2026-01-31T00:00:00.000500Z');
+  // Model PostgreSQL's microsecond comparisons, not JavaScript Date comparisons.
+  const micros = (iso) => BigInt(Date.parse(iso)) * 1000n + BigInt(iso.match(/\.(\d{6})Z$/)[1].slice(3));
+  const upper = micros(createdAt);
+  const lower = upper - 720n * 60n * 60n * 1_000_000n;
+  const eligible = (iso) => micros(iso) >= lower && micros(iso) <= upper;
+  assert.equal(eligible('2026-01-31T00:00:00.000250Z'), true); // before fractional order, after rounded millisecond
+  assert.equal(eligible('2026-01-31T00:00:00.000500Z'), true);
+  assert.equal(eligible('2026-01-01T00:00:00.000500Z'), true); // exact fractional lower bound
+  assert.equal(eligible('2026-01-01T00:00:00.000499Z'), false); // immediately outside lower bound
+  assert.equal(eligible('2026-01-31T00:00:00.000501Z'), false);
+  assert.match(service, /submitted_at >= \$3::timestamptz - interval '720 hours'/);
+  assert.match(service, /submitted_at <= \$3::timestamptz/);
+  assert.match(service, /SELECT \$1, \$2::bigint, \$3::timestamptz/);
+  assert.match(service, /\[order\.shopDomain, order\.orderId, order\.orderCreatedAt, email\]/);
 });
 
 test('duplicate and concurrent inserts preserve the first committed receipt', () => {

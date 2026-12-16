@@ -45,7 +45,7 @@ export function verifyShopifyHmac(body: Buffer, header: string | null, secret: s
   return timingSafeEqual(supplied, expected);
 }
 
-export type ShopifyOrderFields = Readonly<{ orderId: string; orderCreatedAt: Date; email: string | null }>;
+export type ShopifyOrderFields = Readonly<{ orderId: string; orderCreatedAt: string; email: string | null }>;
 
 function orderId(value: unknown): string | null {
   const id = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value;
@@ -53,11 +53,11 @@ function orderId(value: unknown): string | null {
   return BigInt(id) <= MAX_ORDER_ID ? id : null;
 }
 
-function creationTime(value: unknown): Date | null {
+function creationTime(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.exec(value);
+  const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{1,6}))?(Z|[+-]\d\d:\d\d)$/.exec(value);
   if (!match) return null;
-  const [, year, month, day, hour, minute, second, zone] = match;
+  const [, year, month, day, hour, minute, second, fraction, zone] = match;
   if (+year < 1000 || +month < 1 || +month > 12 || +day < 1 || +day > 31 ||
       +hour > 23 || +minute > 59 || +second > 59) return null;
   let offset = 0;
@@ -74,7 +74,9 @@ function creationTime(value: unknown): Date | null {
   if (wall.getUTCFullYear() !== +year || wall.getUTCMonth() + 1 !== +month ||
       wall.getUTCDate() !== +day || wall.getUTCHours() !== +hour ||
       wall.getUTCMinutes() !== +minute || wall.getUTCSeconds() !== +second) return null;
-  return date;
+  // Date validates the calendar and resolves the zone, but drops sub-millisecond digits.
+  // Carry the original fraction as an exact UTC timestamptz string for PostgreSQL.
+  return `${date.toISOString().slice(0, 19)}.${(fraction ?? '').padEnd(6, '0')}Z`;
 }
 
 export function parseShopifyOrder(value: unknown): ShopifyOrderFields | null {
