@@ -14,7 +14,7 @@
     "migrate": "node scripts/migrate.mjs",
     "bootstrap:admin": "node scripts/bootstrap-admin.mjs",
     "test:schema": "node --import tsx --test tests/*.test.mjs",
-    "test:ui": "node --import tsx --test tests/ui.test.tsx",
+    "test:ui": "node --import tsx --test tests/*.test.tsx",
     "provision-admin": "node scripts/provision-admin.mjs",
     "release:validate": "npm run typecheck && npm run build && npm run test:schema && npm run test:ui"
   },
