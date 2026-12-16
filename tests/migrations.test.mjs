@@ -64,6 +64,45 @@ test('customer schema appends to the baseline without changing historical owners
   }
 });
 
+test('0004 appends separate, bounded attribution storage without altering predecessor schemas', async () => {
+  const migrations = await loadMigrations();
+  assert.deepEqual(migrations.map(({ name }) => name), [
+    '0001_baseline.sql', '0002_campaigns_and_leads.sql',
+    '0003_customer_identity.sql', '0004_shopify_attribution.sql',
+  ]);
+  assert.equal(migrations[0].checksum, '8170fbb5e0bb5baeae896844efa0ab5ea8ac94548522072dea12679e75e2b238');
+  assert.deepEqual(pendingMigrations(migrations, migrations.slice(0, 3)), [migrations[3]]);
+  const sql = migrations[3].sql;
+  assert.doesNotMatch(sql, /\b(?:ALTER|DROP|TRUNCATE|UPDATE|DELETE FROM)\s+(?:TABLE\s+)?(?:leads|campaigns|tickets|ticket_comments|customer_accounts)\b/i);
+  assert.match(sql, /CREATE TABLE attribution_leads \(/);
+  assert.match(sql, /email = lower\(btrim\(email\)\)/);
+  for (const field of ['source', 'medium', 'campaign']) {
+    assert.match(sql, new RegExp(`${field} text NOT NULL CHECK \\(length\\(btrim\\(${field}\\)\\) BETWEEN 1 AND 200`));
+  }
+  assert.match(sql, /submitted_at timestamptz NOT NULL DEFAULT now\(\)/);
+  assert.match(sql, /attribution_leads_match_idx ON attribution_leads \(email, submitted_at DESC, id DESC\)/);
+  assert.match(sql, /attribution_leads_recent_idx ON attribution_leads \(submitted_at DESC, id DESC\)/);
+  assert.match(sql, /attribution_leads_campaign_idx ON attribution_leads \(campaign, source, medium, id\)/);
+  assert.match(sql, /attribution_leads_immutable BEFORE UPDATE OR DELETE/);
+
+  assert.match(sql, /bucket_start timestamptz PRIMARY KEY CHECK \(bucket_start = date_trunc\('minute', bucket_start\)\)/);
+  assert.match(sql, /submission_count integer NOT NULL CHECK \(submission_count BETWEEN 1 AND 60\)/);
+
+  const receipt = sql.match(/CREATE TABLE shopify_order_receipts \(([\s\S]*?)\n\);/)?.[1];
+  assert.ok(receipt);
+  assert.doesNotMatch(receipt, /\b(?:email|payload|body|raw|revenue|total_price)\b/i);
+  assert.match(receipt, /shopify_order_id bigint NOT NULL CHECK \(shopify_order_id > 0\)/);
+  assert.match(receipt, /order_created_at timestamptz NOT NULL/);
+  assert.match(receipt, /CONSTRAINT shopify_order_receipts_shop_order_unique UNIQUE \(shop_domain, shopify_order_id\)/);
+  assert.match(receipt, /attribution_lead_id uuid REFERENCES attribution_leads\(id\) ON DELETE RESTRICT/);
+  assert.match(receipt, /status text NOT NULL CHECK \(status IN \('matched', 'unattributed'\)\)/);
+  assert.match(receipt, /status = 'matched' AND attribution_lead_id IS NOT NULL/);
+  assert.match(receipt, /status = 'unattributed' AND attribution_lead_id IS NULL/);
+  assert.match(sql, /shopify_order_receipts_recent_idx\s+ON shopify_order_receipts \(order_created_at DESC, id DESC\)/);
+  assert.match(sql, /shopify_order_receipts_matched_lead_idx\s+ON shopify_order_receipts \(attribution_lead_id\) WHERE status = 'matched'/);
+  assert.match(sql, /shopify_order_receipts_immutable BEFORE UPDATE OR DELETE/);
+});
+
 test('migration history is an immutable ordered prefix', async () => {
   const migrations = await loadMigrations();
   assert.deepEqual(pendingMigrations(migrations, []), migrations);
