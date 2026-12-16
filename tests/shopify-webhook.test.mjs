@@ -64,8 +64,18 @@ test('creation preserves fractional microseconds when resolving timezones', () =
     ['2026-01-30T19:00:00.000250-05:00', '2026-01-31T00:00:00.000250Z'],
     ['2026-02-01T01:00:00.123456+01:00', '2026-02-01T00:00:00.123456Z'],
     ['2026-01-31T00:00:00.1Z', '2026-01-31T00:00:00.100000Z'],
+    ['9999-12-31T22:59:59.999999-01:00', '9999-12-31T23:59:59.999999Z'],
   ]) {
     assert.equal(parseShopifyOrder({ ...valid, created_at })?.orderCreatedAt, expected);
+  }
+});
+
+test('creation rejects offset timestamps resolving past supported UTC year 9999', () => {
+  for (const created_at of [
+    '9999-12-31T23:00:00.000500-02:00',
+    '9999-12-31T23:59:59.999999-00:01',
+  ]) {
+    assert.equal(parseShopifyOrder({ ...valid, created_at }), null);
   }
 });
 

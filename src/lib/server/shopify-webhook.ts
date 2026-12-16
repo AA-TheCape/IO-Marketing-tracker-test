@@ -74,6 +74,9 @@ function creationTime(value: unknown): string | null {
   if (wall.getUTCFullYear() !== +year || wall.getUTCMonth() + 1 !== +month ||
       wall.getUTCDate() !== +day || wall.getUTCHours() !== +hour ||
       wall.getUTCMinutes() !== +minute || wall.getUTCSeconds() !== +second) return null;
+  // Expanded ISO years (e.g. +010000) cannot be sliced into the fixed-width UTC
+  // timestamp below. Reject resolved instants beyond that supported format.
+  if (date.getUTCFullYear() > 9999) return null;
   // Date validates the calendar and resolves the zone, but drops sub-millisecond digits.
   // Carry the original fraction as an exact UTC timestamptz string for PostgreSQL.
   return `${date.toISOString().slice(0, 19)}.${(fraction ?? '').padEnd(6, '0')}Z`;
